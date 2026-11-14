@@ -1,15 +1,20 @@
 using System;
-using UnityEngine;
 using TMPro;
+using UnityEngine;
+using Zillneuron.Blockmates.Services.SignIn;
 using Zillneuron.UILayout;
 
 public class MenuDialog : ADialog
 {
-    private string minimalSteps;
-    private string bestSteps;
+    private int minimalSteps;
+    private int bestSteps;
     private Action onClickRestart;
     private Action onClickMenu;
     private Action onClickCancel;
+
+
+    [SerializeField]
+    private GameObject[] stars;
 
     [SerializeField]
     private TMP_Text minimalStepsText;
@@ -23,7 +28,7 @@ public class MenuDialog : ADialog
     [SerializeField]
     private TMP_Text menuButtonText;
 
-    public static ADialogParameters CreateDialogParameters(string minimalSteps, string bestSteps, string restartButtonName, string menuButtonName, string cancelButtonName, Action onClickRestart, Action onClickMenu, Action onClickCancel)
+    public static ADialogParameters CreateDialogParameters(int minimalSteps, int bestSteps, string restartButtonName, string menuButtonName, string cancelButtonName, Action onClickRestart, Action onClickMenu, Action onClickCancel)
     {
         return new MenuDialogParameters(minimalSteps, bestSteps, restartButtonName, menuButtonName, cancelButtonName, onClickRestart, onClickMenu, onClickCancel);
     }
@@ -38,10 +43,17 @@ public class MenuDialog : ADialog
         onClickMenu = currentParameters.OnClickMenu;
         onClickCancel = currentParameters.OnClickCancel;
 
-        minimalStepsText.text = minimalSteps;
-        bestStepsText.text = bestSteps;
+        minimalStepsText.text = $"{LocalizationManager.Instance.GetPhrase(PhraseCollection.MinimalSteps)} : {minimalSteps}";
+        bestStepsText.text = $"{LocalizationManager.Instance.GetPhrase(PhraseCollection.BestSteps)} : {bestSteps}";
         restartButtonText.text = currentParameters.RestartButtonName;
         menuButtonText.text = currentParameters.MenuButtonName;
+
+        int starsCount = AccountService.Instance.GetLevelStars(minimalSteps, bestSteps);
+
+        for (int i = 0; i < stars.Length; i++)
+        {
+            stars[i].SetActive(i < starsCount);
+        }
     }
 
     protected override void OnLaunch()

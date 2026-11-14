@@ -5,6 +5,7 @@ using Zillneuron.Blockmates.Services.SignIn;
 
 public class LevelsView : ACompleteView, ILevelSelector
 {
+    private LevelDataDynamic[] levels;
     private int nextGameId;
 
     private Canvas canvas;
@@ -33,6 +34,7 @@ public class LevelsView : ACompleteView, ILevelSelector
     {
         base.LaunchFragments();
 
+        levels = AccountService.Instance.LevelsDynamics;
         nextGameId = AccountService.Instance.NextLevel;
 
         Debug.LogError($"Next Game Id : {nextGameId}");
@@ -80,12 +82,20 @@ public class LevelsView : ACompleteView, ILevelSelector
     public void Select(int level)
     {
         Debug.LogError($"Level : {level}");
+
         ChangeActivityToNextAndReplace<GameplayView>();
     }
 
-    public bool Unlocked(int level)
+    public bool Unlocked(int level, out int starsCount)
     {
-        return level <= nextGameId;
+        if (level <= nextGameId)
+        {
+            starsCount = AccountService.Instance.GetLevelStars(level);
+            return true;
+        }
+
+        starsCount = 0;
+        return false;
     }
 
     public void Back_ButtonHandler()

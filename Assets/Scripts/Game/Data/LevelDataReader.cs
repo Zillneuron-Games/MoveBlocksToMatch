@@ -8,7 +8,7 @@ public static class LevelDataReader
     //private const string PlayerPrefsKey_FirstLoadOnDevice = "first_load_on_device";
     //private const string GameDataPrefsKey = "gamedata";
     //private const string PlayerPrefsKey_NextGameId = "next_game_id";
-    private const string LevelDataPath = @"Data/";
+    //private const string LevelDataPath = @"Data/";
 
     //public static void SetSound(bool on)
     //{
@@ -60,20 +60,20 @@ public static class LevelDataReader
     //    return PlayerPrefs.GetInt(PlayerPrefsKey_NextGameId, 1);
     //}
 
-    public static LevelData GetGameData(int gameId)
-    {
-        if (gameId > SettingsManager.Instance.Settings.LevelsCount || gameId < 1)
-        {
-            return null;
-        }
+    //public static LevelData GetGameData(int gameId)
+    //{
+    //    if (gameId > SettingsManager.Instance.Settings.LevelsCount || gameId < 1)
+    //    {
+    //        return null;
+    //    }
 
-        string dataPathFull = string.Format("{0}{1}", LevelDataPath, gameId.ToString());
+    //    string dataPathFull = string.Format("{0}{1}", LevelDataPath, gameId.ToString());
 
-        TextAsset gameInfoJson = Resources.Load(dataPathFull, typeof(TextAsset)) as TextAsset;
-        LevelData gameData = JsonUtility.FromJson<LevelData>(gameInfoJson.text);
+    //    TextAsset gameInfoJson = Resources.Load(dataPathFull, typeof(TextAsset)) as TextAsset;
+    //    LevelData gameData = JsonUtility.FromJson<LevelData>(gameInfoJson.text);
 
-        return gameData;
-    }
+    //    return gameData;
+    //}
 
     //public static void SetGameDataDynamic(GameDataDynamic gameDataDynamic)
     //{

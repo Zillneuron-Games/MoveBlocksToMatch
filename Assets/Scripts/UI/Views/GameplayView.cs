@@ -158,15 +158,13 @@ public class GameplayView : ACompleteView
 
     private void ShowMenu(int minimalSteps, int bestSteps)
     {
-        string minimalStepsText = $"{LocalizationManager.Instance.GetPhrase(PhraseCollection.MinimalSteps)} : {minimalSteps}";
-        string bestStepsText = $"{LocalizationManager.Instance.GetPhrase(PhraseCollection.BestSteps)} : {bestSteps}";
         string restartText = LocalizationManager.Instance.GetPhrase(PhraseCollection.Restart);
         string menuText = LocalizationManager.Instance.GetPhrase(PhraseCollection.Menu);
         string cancelText = LocalizationManager.Instance.GetPhrase(PhraseCollection.Cancel);
 
         ADialogParameters parameters = MenuDialog.CreateDialogParameters(
-            minimalStepsText,
-            bestStepsText,
+            minimalSteps,
+            bestSteps,
             restartText,
             menuText,
             cancelText,
@@ -215,9 +213,9 @@ public class GameplayView : ACompleteView
         string nextText = LocalizationManager.Instance.GetPhrase(PhraseCollection.Next);
 
         ADialogParameters parameters = ResultDialog.CreateDialogParameters(
-            stepsText,
-            minimalStepsText,
-            bestStepsText,
+            steps,
+            minimalSteps,
+            bestSteps,
             isNextLevelAvailable,
             restartText,
             menuText,

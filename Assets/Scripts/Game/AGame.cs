@@ -36,7 +36,7 @@ public abstract class AGame
     protected Stack<GameplayStep> allMoves;
 
     protected GameBoardGrid gameBoardGrid;
-    protected GameDataDynamic gameDataDynamic;
+    protected LevelDataDynamic gameDataDynamic;
 
     #endregion Variables
 
@@ -82,7 +82,7 @@ public abstract class AGame
         get { return backStepsCounter; }
     }
 
-    public GameDataDynamic DynamicData
+    public LevelDataDynamic DynamicData
     {
         get
         {
@@ -117,7 +117,7 @@ public abstract class AGame
         this.mobileBlocks = mobileBlocks;
         this.staticBlocks = staticBlocks;
 
-        this.gameDataDynamic = new GameDataDynamic(id, stepsBest/*, coinsBest*/, playedNumber + 1);
+        this.gameDataDynamic = new LevelDataDynamic(id, stepsBest/*, coinsBest*/, playedNumber + 1);
 
         this.allMoves = allMoves;
     }

@@ -28,7 +28,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
 
             if (!values.TryGetValue(CloudKey, out var item))
             {
-                return new LevelsCloudSnapshot(Array.Empty<GameDataDynamic>(), null, false);
+                return new LevelsCloudSnapshot(Array.Empty<LevelDataDynamic>(), null, false);
             }
 
             string json = item.Value.GetAs<string>();
@@ -46,7 +46,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
             return new LevelsCloudSnapshot(envelope.Levels, item.WriteLock, true);
         }
 
-        public Task<string> UploadAsync(GameDataDynamic[] levels, LevelsCloudSnapshot baseline)
+        public Task<string> UploadAsync(LevelDataDynamic[] levels, LevelsCloudSnapshot baseline)
         {
             RequireAuthenticated();
 

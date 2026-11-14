@@ -4,9 +4,9 @@ using Zillneuron.UILayout;
 
 public class ResultDialogParameters : ADialogParameters
 {
-    private string steps;
-    private string minimalSteps;
-    private string bestSteps;
+    private int steps;
+    private int minimalSteps;
+    private int bestSteps;
     private bool isNextLevelAvailable;
     private string restartButtonName;
     private string menuButtonName;
@@ -15,9 +15,9 @@ public class ResultDialogParameters : ADialogParameters
     private Action onClickMenu;
     private Action onClickNext;
 
-    public string Steps => steps;
-    public string MinimalSteps => minimalSteps;
-    public string BestSteps => bestSteps;
+    public int Steps => steps;
+    public int MinimalSteps => minimalSteps;
+    public int BestSteps => bestSteps;
     public bool IsNextLevelAvailable => isNextLevelAvailable;
     public string RestartButtonName => restartButtonName;
     public string MenuButtonName => menuButtonName;
@@ -26,7 +26,7 @@ public class ResultDialogParameters : ADialogParameters
     public Action OnClickMenu => onClickMenu;
     public Action OnClickNext => onClickNext;
 
-    public ResultDialogParameters(string steps, string bestSteps, string minimalSteps, bool isNextLevelAvailable, string restartButtonName, string menuButtonName, string nextButtonName, Action onClickRestart, Action onClickMenu, Action onClickNext)
+    public ResultDialogParameters(int steps, int bestSteps, int minimalSteps, bool isNextLevelAvailable, string restartButtonName, string menuButtonName, string nextButtonName, Action onClickRestart, Action onClickMenu, Action onClickNext)
     {
         this.steps = steps;
         this.bestSteps = bestSteps;

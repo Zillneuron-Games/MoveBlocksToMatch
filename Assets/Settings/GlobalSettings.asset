@@ -22,6 +22,7 @@ MonoBehaviour:
   resultsDelay: 1
   maximumSteps: 998
   swipeThreshold: 60
+  twoStartThresholdInPercentage: 25
   fromAdsProductsCount: 3
   storeProducts:
   - productId: com.unity.50hints

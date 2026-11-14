@@ -2,17 +2,21 @@ using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Zillneuron.Blockmates.Services.SignIn;
 using Zillneuron.UILayout;
 
 public class ResultDialog : ADialog
 {
-    private string steps;
-    private string bestSteps;
-    private string minimalSteps;
+    private int steps;
+    private int bestSteps;
+    private int minimalSteps;
     private bool isNextLevelAvailable;
     private Action onClickRestart;
     private Action onClickMenu;
     private Action onClickNext;
+
+    [SerializeField]
+    private GameObject[] stars;
 
     [SerializeField]
     private TMP_Text stepsText;
@@ -35,7 +39,7 @@ public class ResultDialog : ADialog
     [SerializeField]
     private Button nextButton;
 
-    public static ADialogParameters CreateDialogParameters(string steps, string bestSteps, string minimalSteps, bool isNextLevelAvailable, string restartButtonName, string menuButtonName, string nextButtonName, Action onClickRestart, Action onClickMenu, Action onClickNext)
+    public static ADialogParameters CreateDialogParameters(int steps, int bestSteps, int minimalSteps, bool isNextLevelAvailable, string restartButtonName, string menuButtonName, string nextButtonName, Action onClickRestart, Action onClickMenu, Action onClickNext)
     {
         return new ResultDialogParameters(steps, minimalSteps, bestSteps, isNextLevelAvailable, restartButtonName, menuButtonName, nextButtonName, onClickRestart, onClickMenu, onClickNext);
     }
@@ -52,12 +56,20 @@ public class ResultDialog : ADialog
         onClickMenu = currentParameters.OnClickMenu;
         onClickNext = currentParameters.OnClickNext;
 
-        stepsText.text = steps;        
-        bestStepsText.text = bestSteps;
-        minimalStepsText.text = minimalSteps;
+        stepsText.text = $"{LocalizationManager.Instance.GetPhrase(PhraseCollection.Steps)} : {steps}";
+        minimalStepsText.text = $"{LocalizationManager.Instance.GetPhrase(PhraseCollection.MinimalSteps)} : {minimalSteps}";
+        bestStepsText.text = $"{LocalizationManager.Instance.GetPhrase(PhraseCollection.BestSteps)} : {bestSteps}";
+
         restartButtonText.text = currentParameters.RestartButtonName;
         menuButtonText.text = currentParameters.MenuButtonName;
         nextButtonText.text = currentParameters.NextButtonName;
+
+        int starsCount = AccountService.Instance.GetLevelStars(minimalSteps, steps);
+
+        for (int i = 0; i < stars.Length; i++)
+        {
+            stars[i].SetActive(i < starsCount);
+        }
     }
 
     protected override void OnLaunch()

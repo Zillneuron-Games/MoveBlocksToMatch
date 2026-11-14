@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 
 namespace Zillneuron.Blockmates.Services.SignIn
 {
@@ -10,24 +11,24 @@ namespace Zillneuron.Blockmates.Services.SignIn
     /// </summary>
     public static class ProgressRules
     {
-        public static GameDataDynamic[] Normalize(GameDataDynamic[] source)
+        public static LevelDataDynamic[] Normalize(LevelDataDynamic[] source)
         {
             return Normalize(source, 0);
         }
 
-        public static GameDataDynamic[] Normalize(GameDataDynamic[] source, int minimumLevelCount)
+        public static LevelDataDynamic[] Normalize(LevelDataDynamic[] source, int minimumLevelCount)
         {
-            var byId = new SortedDictionary<int, GameDataDynamic>();
-            foreach (GameDataDynamic entry in source ?? Array.Empty<GameDataDynamic>())
+            var byId = new SortedDictionary<int, LevelDataDynamic>();
+            foreach (LevelDataDynamic entry in source ?? Array.Empty<LevelDataDynamic>())
             {
                 if (entry == null || entry.Id < 1 || entry.BestAttempt < 0 || entry.NumberOfGamesPlayed < 0)
                 {
                     throw new FormatException("Invalid level progress entry.");
                 }
 
-                if (!byId.TryGetValue(entry.Id, out GameDataDynamic existing))
+                if (!byId.TryGetValue(entry.Id, out LevelDataDynamic existing))
                 {
-                    byId.Add(entry.Id, new GameDataDynamic(entry.Id, entry.BestAttempt, entry.NumberOfGamesPlayed));
+                    byId.Add(entry.Id, new LevelDataDynamic(entry.Id, entry.BestAttempt, entry.NumberOfGamesPlayed));
                 }
                 else
                 {
@@ -36,11 +37,11 @@ namespace Zillneuron.Blockmates.Services.SignIn
                 }
             }
 
-            var result = new List<GameDataDynamic>(Math.Max(byId.Count, minimumLevelCount));
+            var result = new List<LevelDataDynamic>(Math.Max(byId.Count, minimumLevelCount));
             int expectedId = 1;
             bool foundIncomplete = false;
 
-            foreach (GameDataDynamic value in byId.Values)
+            foreach (LevelDataDynamic value in byId.Values)
             {
                 if (value.Id != expectedId++)
                 {
@@ -71,21 +72,21 @@ namespace Zillneuron.Blockmates.Services.SignIn
 
             for (int i = result.Count; i < minimumLevelCount; i++)
             {
-                result.Add(i == 0 ? new GameDataDynamic(1, int.MaxValue, 1) : new GameDataDynamic(i + 1, 0, 0));
+                result.Add(i == 0 ? new LevelDataDynamic(1, int.MaxValue, 1) : new LevelDataDynamic(i + 1, 0, 0));
             }
 
             return result.ToArray();
         }
 
-        public static int LastUnlockedLevel(GameDataDynamic[] data)
+        public static int LastUnlockedLevel(LevelDataDynamic[] data)
         {
-            GameDataDynamic[] clean = Normalize(data);
+            LevelDataDynamic[] clean = Normalize(data);
             return FindLastUnlockedLevel(clean);
         }
 
-        private static int FindLastUnlockedLevel(GameDataDynamic[] levels)
+        private static int FindLastUnlockedLevel(LevelDataDynamic[] levels)
         {
-            foreach (GameDataDynamic level in levels)
+            foreach (LevelDataDynamic level in levels)
             {
                 if (!IsCompleted(level))
                 {
@@ -96,14 +97,14 @@ namespace Zillneuron.Blockmates.Services.SignIn
             return levels.Length + 1;
         }
 
-        private static bool IsCompleted(GameDataDynamic level)
+        private static bool IsCompleted(LevelDataDynamic level)
         {
             return level.BestAttempt > 0 && level.BestAttempt < int.MaxValue;
         }
 
-        public static bool HasProgress(GameDataDynamic[] levels)
+        public static bool HasProgress(LevelDataDynamic[] levels)
         {
-            foreach (GameDataDynamic level in levels)
+            foreach (LevelDataDynamic level in levels)
             {
                 if (IsCompleted(level) || level.NumberOfGamesPlayed > (level.Id == 1 ? 1 : 0))
                 {
@@ -114,7 +115,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
             return false;
         }
 
-        public static bool CanPlay(GameDataDynamic[] data, int levelId)
+        public static bool CanPlay(LevelDataDynamic[] data, int levelId)
         {
             return levelId >= 1 && levelId <= LastUnlockedLevel(data);
         }
@@ -122,23 +123,23 @@ namespace Zillneuron.Blockmates.Services.SignIn
         /// <summary>
         /// Record a completion and update the best step count for an unlocked level.
         /// </summary>
-        public static GameDataDynamic[] RecordAttempt(GameDataDynamic[] data, int levelId, int steps = 0)
+        public static LevelDataDynamic[] RecordAttempt(LevelDataDynamic[] data, int levelId, int steps = 0)
         {
             if (levelId < 1 || steps <= 0 || steps == int.MaxValue)
             {
                 throw new ArgumentOutOfRangeException(nameof(levelId), "Invalid level or completed step count.");
             }
 
-            GameDataDynamic[] clean = Normalize(data);
+            LevelDataDynamic[] clean = Normalize(data);
             if (levelId > FindLastUnlockedLevel(clean))
             {
                 throw new InvalidOperationException("Cannot play a locked level.");
             }
 
-            var list = new List<GameDataDynamic>(clean);
+            var list = new List<LevelDataDynamic>(clean);
             if (levelId == clean.Length + 1)
             {
-                list.Add(new GameDataDynamic(levelId, 0, 0));
+                list.Add(new LevelDataDynamic(levelId, 0, 0));
             }
 
             var level = list[levelId - 1];
@@ -155,30 +156,59 @@ namespace Zillneuron.Blockmates.Services.SignIn
         /// Offline increments on independent devices cannot be totaled exactly
         /// without per-device counters, which are outside GameDataDynamic.
         /// </summary>
-        public static GameDataDynamic[] Merge(GameDataDynamic[] local, GameDataDynamic[] cloud)
+        public static LevelDataDynamic[] Merge(LevelDataDynamic[] local, LevelDataDynamic[] cloud)
         {
-            GameDataDynamic[] a = Normalize(local);
-            GameDataDynamic[] b = Normalize(cloud);
+            LevelDataDynamic[] a = Normalize(local);
+            LevelDataDynamic[] b = Normalize(cloud);
             int size = Math.Max(a.Length, b.Length);
-            var merged = new GameDataDynamic[size];
+            var merged = new LevelDataDynamic[size];
             for (int i = 0; i < size; i++)
             {
                 var l = i < a.Length ? a[i] : null;
                 var c = i < b.Length ? b[i] : null;
-                merged[i] = new GameDataDynamic(i + 1, BestPositive(l == null ? 0 : l.BestAttempt, c == null ? 0 : c.BestAttempt), Math.Max(l == null ? 0 : l.NumberOfGamesPlayed, c == null ? 0 : c.NumberOfGamesPlayed));
+                merged[i] = new LevelDataDynamic(i + 1, BestPositive(l == null ? 0 : l.BestAttempt, c == null ? 0 : c.BestAttempt), Math.Max(l == null ? 0 : l.NumberOfGamesPlayed, c == null ? 0 : c.NumberOfGamesPlayed));
             }
             return Normalize(merged);
         }
 
-        public static GameDataDynamic[] Clone(GameDataDynamic[] data)
+        public static LevelData[] Clone(LevelData[] data)
+        {
+            LevelData[] levelsData = new LevelData[data.Length];
+
+            for (int i = 0; i < levelsData.Length; i++)
+            {
+                levelsData[i] = new LevelData()
+                {
+                    Id = data[i].Id,
+                    GameId = data[i].GameId,
+                    StageId = data[i].StageId,
+                    MinimumStepsCount = data[i].MinimumStepsCount,
+
+                    Red = data[i].Red,
+                    Blue = data[i].Blue,
+                    Green = data[i].Green,
+
+                    RedTarget = data[i].RedTarget,
+                    BlueTarget = data[i].BlueTarget,
+                    GreenTarget = data[i].GreenTarget,
+
+                    Mobiles = data[i].Mobiles,
+                    Statics = data[i].Statics,
+                };
+            }
+
+            return levelsData;
+        }
+
+        public static LevelDataDynamic[] Clone(LevelDataDynamic[] data)
         {
             return Normalize(data);
         }
 
-        public static bool Same(GameDataDynamic[] left, GameDataDynamic[] right)
+        public static bool Same(LevelDataDynamic[] left, LevelDataDynamic[] right)
         {
-            GameDataDynamic[] a = Normalize(left);
-            GameDataDynamic[] b = Normalize(right);
+            LevelDataDynamic[] a = Normalize(left);
+            LevelDataDynamic[] b = Normalize(right);
             
             if (a.Length != b.Length)
             {

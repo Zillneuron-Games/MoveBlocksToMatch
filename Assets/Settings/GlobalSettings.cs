@@ -38,6 +38,9 @@ public sealed class GlobalSettings : ScriptableObject
     [SerializeField, Min(1)]
     private float swipeThreshold;
 
+    [SerializeField]
+    private int twoStartThresholdInPercentage;
+
     [Header("Shop")]
     [SerializeField, Min(0)]
     private int fromAdsProductsCount;
@@ -126,6 +129,14 @@ public sealed class GlobalSettings : ScriptableObject
         get
         {
             return swipeThreshold;
+        }
+    }
+
+    public int TwoStartThresholdInPercentage
+    {
+        get
+        {
+            return twoStartThresholdInPercentage;
         }
     }
 

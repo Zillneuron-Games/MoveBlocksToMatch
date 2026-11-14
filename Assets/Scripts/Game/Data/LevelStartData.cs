@@ -10,7 +10,7 @@ public class LevelStartData
     private int nextToLoadGameId;
     private int lastGame;
     private LevelData[] gamesData;
-    private GameDataDynamic[] gamesDataDynamic;
+    private LevelDataDynamic[] gamesDataDynamic;
     private Dictionary<ESceneName, string> sceneNames;
 
     public int NextToLoadGame
@@ -34,17 +34,13 @@ public class LevelStartData
         int levelsCount = settings.LevelsCount;
         AccountService account = AccountService.Instance;
         int nextGameId = account.NextLevel;
-        LevelData[] gameData = new LevelData[levelsCount];
-        GameDataDynamic[] gameDataDynamic = account.Levels;
+        LevelData[] gameData = account.Levels;
+        LevelDataDynamic[] gameDataDynamic = account.LevelsDynamics;
 
-        for (int i = 0; i < levelsCount; i++)
-        {
-            gameData[i] = LevelDataReader.GetGameData(i + 1);
-        }
         return new LevelStartData(levelsCount, nextGameId, gameData, gameDataDynamic);
     }
 
-    public LevelStartData(int levelsCount, int nextGameId, LevelData[] gamesData, GameDataDynamic[] gamesDataDynamic)
+    public LevelStartData(int levelsCount, int nextGameId, LevelData[] gamesData, LevelDataDynamic[] gamesDataDynamic)
     {
         this.levelsCount = levelsCount;
         this.totalCoins = 0;
@@ -58,7 +54,7 @@ public class LevelStartData
                                                                };
     }
 
-    public void UpdateDynamicData(GameDataDynamic gameDataDynamic)
+    public void UpdateDynamicData(LevelDataDynamic gameDataDynamic)
     {
         gamesDataDynamic[gameDataDynamic.Id - 1] = gameDataDynamic;
 
@@ -66,7 +62,7 @@ public class LevelStartData
 
         if (gameDataDynamic.Id < levelsCount)
         {
-            GameDataDynamic nextGameDataDynamic = gamesDataDynamic[gameDataDynamic.Id];
+            LevelDataDynamic nextGameDataDynamic = gamesDataDynamic[gameDataDynamic.Id];
 
             AccountService.Instance.SetNextGameId(nextGameDataDynamic.Id);
 
@@ -82,7 +78,7 @@ public class LevelStartData
         return gamesData[gameId - 1];
     }
 
-    public GameDataDynamic GetGameDataDynamic(int gameId)
+    public LevelDataDynamic GetGameDataDynamic(int gameId)
     {
         return gamesDataDynamic[gameId - 1];
     }

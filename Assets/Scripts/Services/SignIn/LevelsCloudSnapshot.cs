@@ -3,7 +3,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
     /// <summary>Level progress and the write lock returned by Cloud Save.</summary>
     public class LevelsCloudSnapshot
     {
-        public GameDataDynamic[] Levels
+        public LevelDataDynamic[] Levels
         {
             get;
         }
@@ -18,7 +18,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
             get;
         }
 
-        public LevelsCloudSnapshot(GameDataDynamic[] levels, string writeLock, bool exists)
+        public LevelsCloudSnapshot(LevelDataDynamic[] levels, string writeLock, bool exists)
         {
             Levels = levels;
             WriteLock = writeLock;

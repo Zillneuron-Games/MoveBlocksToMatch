@@ -3,8 +3,8 @@ using Zillneuron.UILayout;
 
 public class MenuDialogParameters : ADialogParameters
 {
-    private string minimalSteps;
-    private string bestSteps;
+    private int minimalSteps;
+    private int bestSteps;
     private string restartButtonName;
     private string menuButtonName;
     private string cancelButtonName;
@@ -12,8 +12,8 @@ public class MenuDialogParameters : ADialogParameters
     private Action onClickMenu;
     private Action onClickCancel;
 
-    public string MinimalSteps => minimalSteps;
-    public string BestSteps => bestSteps;
+    public int MinimalSteps => minimalSteps;
+    public int BestSteps => bestSteps;
     public string RestartButtonName => restartButtonName;
     public string MenuButtonName => menuButtonName;
     public string CancelButtonName => cancelButtonName;
@@ -21,7 +21,7 @@ public class MenuDialogParameters : ADialogParameters
     public Action OnClickMenu => onClickMenu;
     public Action OnClickCancel => onClickCancel;
 
-    public MenuDialogParameters(string minimalSteps, string bestSteps, string restartButtonName, string menuButtonName, string cancelButtonName, Action onClickRestart, Action onClickMenu, Action onClickCancel)
+    public MenuDialogParameters(int minimalSteps, int bestSteps, string restartButtonName, string menuButtonName, string cancelButtonName, Action onClickRestart, Action onClickMenu, Action onClickCancel)
     {
         this.minimalSteps = minimalSteps;
         this.bestSteps = bestSteps;

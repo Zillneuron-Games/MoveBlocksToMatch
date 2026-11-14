@@ -1,11 +1,12 @@
+using GooglePlayGames.BasicApi;
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using UnityEngine;
 using Unity.Services.CloudSave;
-using Zillneuron.Utilities;
-using System.Linq;
+using UnityEngine;
 using UnityEngine.Scripting.APIUpdating;
+using Zillneuron.Utilities;
 
 namespace Zillneuron.Blockmates.Services.SignIn
 {
@@ -29,7 +30,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
         private const string NextLevelId = "account_nextGameId";
 
 
-        public event Action<GameDataDynamic[]> OnLevelsChanged;
+        public event Action<LevelDataDynamic[]> OnLevelsChanged;
         public event Action<SettingsData> OnSettingsChanged;
         public event Action<InventoryData> OnInventoryChanged;
         public event Action<string> OnAccountChanged;
@@ -40,7 +41,8 @@ namespace Zillneuron.Blockmates.Services.SignIn
         private DataStoreService localStoreService;
         private DataSyncService cloudSyncService;
 
-        private GameDataDynamic[] levels;
+        private LevelData[] levels;
+        private LevelDataDynamic[] levelsDynamics;
         private SettingsData settings;
         private InventoryData inventory;
         private bool ready;
@@ -111,15 +113,23 @@ namespace Zillneuron.Blockmates.Services.SignIn
         {
             get
             {
-                return Math.Min(ProgressRules.LastUnlockedLevel(levels), SettingsManager.Instance.Settings.LevelsCount);
+                return Math.Min(ProgressRules.LastUnlockedLevel(levelsDynamics), SettingsManager.Instance.Settings.LevelsCount);
             }
         }
 
-        public GameDataDynamic[] Levels
+        public LevelData[] Levels
         {
             get
             {
                 return ProgressRules.Clone(levels);
+            }
+        }
+
+        public LevelDataDynamic[] LevelsDynamics
+        {
+            get
+            {
+                return ProgressRules.Clone(levelsDynamics);
             }
         }
 
@@ -181,9 +191,37 @@ namespace Zillneuron.Blockmates.Services.SignIn
             }
         }
 
-        public GameDataDynamic GetLevelData(int levelId)
+        public int GetLevelStars(int levelId)
         {
-            return Levels.FirstOrDefault(m => m.Id == levelId);
+            LevelData level = levels[levelId - 1];
+            LevelDataDynamic levelDynamic = levelsDynamics[levelId - 1];
+
+            return GetLevelStars(level.MinimumStepsCount, levelDynamic.BestAttempt);
+        }
+
+        public int GetLevelStars(int minimumSteps, int bestAttempt)
+        {
+            float percentage = SettingsManager.Instance.Settings.TwoStartThresholdInPercentage;
+            int stars = 0;
+            int twoStarsAllowedExtraSteps = Mathf.Max(1, Mathf.CeilToInt(minimumSteps * percentage / 100f));
+
+            if (bestAttempt != 0)
+            {
+                if (bestAttempt <= minimumSteps)
+                {
+                    stars = 3;
+                }
+                else if (bestAttempt <= minimumSteps + twoStarsAllowedExtraSteps)
+                {
+                    stars = 2;
+                }
+                else
+                {
+                    stars = 1;
+                }
+            }
+
+            return stars;
         }
 
         public void SetNextGameId(int gameId)
@@ -206,6 +244,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
                 signInService = SignInService.Instance;
                 localStoreService = DataStoreService.Instance;
                 cloudSyncService = DataSyncService.Instance;
+                levels = localStoreService.LoadLevels();
                 string lastId = PlayerPrefs.GetString(LastAccountKey, string.Empty);
                 if (!string.IsNullOrEmpty(lastId))
                 {
@@ -276,7 +315,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
                 changingAccount = true;
                 string guestId = PlayerId;
                 string accountId;
-                GameDataDynamic[] accountLevels;
+                LevelDataDynamic[] accountLevels;
                 SettingsData accountSettings;
                 InventoryData accountInventory;
                 try
@@ -301,7 +340,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
                     InventoryCloudSnapshot cloudInventory = registering ? null : await cloudSyncService.DownloadInventoryAsync();
 
                     localStoreService.SelectAccount(accountId);
-                    accountLevels = localStoreService.Load();
+                    accountLevels = localStoreService.LoadLevelDynamics();
                     accountSettings = localStoreService.LoadSettings();
                     accountInventory = localStoreService.LoadInventory();
                     if (registering)
@@ -323,8 +362,8 @@ namespace Zillneuron.Blockmates.Services.SignIn
                         }
                     }
 
-                    accountLevels = ProgressRules.Merge(accountLevels, levels);
-                    localStoreService.Save(accountLevels);
+                    accountLevels = ProgressRules.Merge(accountLevels, levelsDynamics);
+                    localStoreService.SaveLevelDynamics(accountLevels);
                     localStoreService.SaveSettings(accountSettings);
                     localStoreService.SaveInventory(accountInventory);
                     SetPending(accountId, true);
@@ -395,7 +434,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
         private void OpenGuestProfile()
         {
             localStoreService.SelectAccount(OfflineGuestId);
-            GameDataDynamic[] guestLevels = localStoreService.Load();
+            LevelDataDynamic[] guestLevels = localStoreService.LoadLevelDynamics();
             SettingsData guestSettings = localStoreService.LoadSettings();
             InventoryData guestInventory = localStoreService.HasInventory(OfflineGuestId)
                 ? localStoreService.LoadInventory()
@@ -410,26 +449,25 @@ namespace Zillneuron.Blockmates.Services.SignIn
             return new InventoryData { HintsCount = SettingsManager.Instance.Settings.StartingHints };
         }
 
-        private void SelectProfile(string id, bool isGuest, GameDataDynamic[] savedLevels, SettingsData savedSettings, InventoryData savedInventory)
+        private void SelectProfile(string id, bool isGuest, LevelDataDynamic[] savedLevels, SettingsData savedSettings, InventoryData savedInventory)
         {
             SaveLastIdentity(id, isGuest);
-            levels = savedLevels;
+            levelsDynamics = savedLevels;
             settings = savedSettings;
             inventory = savedInventory;
             ready = true;
             pauseSyncAttempted = false;
 
             OnAccountChanged?.Invoke(id);
-            OnLevelsChanged?.Invoke(Levels);
+            OnLevelsChanged?.Invoke(LevelsDynamics);
             OnSettingsChanged?.Invoke(Settings);
             OnInventoryChanged?.Invoke(Inventory);
         }
 
-
         public void RecordAttempt(int levelId, int steps = 0)
         {
             RequirePlayable();
-            GameDataDynamic[] updated = ProgressRules.RecordAttempt(levels, levelId, steps);
+            LevelDataDynamic[] updated = ProgressRules.RecordAttempt(levelsDynamics, levelId, steps);
             PersistCurrent(updated);
         }
 
@@ -492,7 +530,6 @@ namespace Zillneuron.Blockmates.Services.SignIn
             PersistInventory(updated);
         }
 
-
         public void AddHints(int amount)
         {
             if (amount <= 0)
@@ -503,7 +540,6 @@ namespace Zillneuron.Blockmates.Services.SignIn
             RequirePlayable();
             SetHints(checked(inventory.HintsCount + amount));
         }
-
 
         internal bool TryBeginHintPurchase()
         {
@@ -580,7 +616,6 @@ namespace Zillneuron.Blockmates.Services.SignIn
             return true;
         }
 
-
         /// <summary>
         /// Synchronize three independent records: levels, settings and inventory.
         /// Each record uses its own Cloud Save write lock. All three are verified
@@ -618,14 +653,14 @@ namespace Zillneuron.Blockmates.Services.SignIn
                     // 1. Level progress: keep the best valid sequential progress.
                     LevelsCloudSnapshot levelCloud = await cloudSyncService.DownloadAsync();
                     RequireSameCloudIdentity(identity);
-                    GameDataDynamic[] mergedLevels = ProgressRules.Merge(levels, levelCloud.Levels);
+                    LevelDataDynamic[] mergedLevels = ProgressRules.Merge(levelsDynamics, levelCloud.Levels);
 
-                    if (!ProgressRules.Same(levels, mergedLevels))
+                    if (!ProgressRules.Same(levelsDynamics, mergedLevels))
                     {
                         PersistCurrent(mergedLevels);
                     }
 
-                    GameDataDynamic[] sendingLevels = ProgressRules.Clone(levels);
+                    LevelDataDynamic[] sendingLevels = ProgressRules.Clone(levelsDynamics);
                     bool writeLevels = levelCloud.Exists ? !ProgressRules.Same(levelCloud.Levels, sendingLevels) : ProgressRules.HasProgress(sendingLevels);
 
                     if (writeLevels)
@@ -735,7 +770,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
 
                     // Gameplay can save while network requests are in flight.
                     // Leave newer edits pending for the next checkpoint.
-                    if (!ProgressRules.Same(levels, sendingLevels) ||
+                    if (!ProgressRules.Same(levelsDynamics, sendingLevels) ||
                         !SettingsData.Same(settings, sendingSettings) ||
                         !InventoryData.Same(inventory, sendingInventory))
                     {
@@ -773,7 +808,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
             }
 
             localStoreService.SelectAccount(id);
-            levels = localStoreService.Load();
+            levelsDynamics = localStoreService.LoadLevelDynamics();
             settings = localStoreService.LoadSettings();
             if (!localStoreService.HasSettings(id))
             {
@@ -791,7 +826,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
             SaveLastIdentity(id, isGuest);
 
             OnAccountChanged?.Invoke(id);
-            OnLevelsChanged?.Invoke(Levels);
+            OnLevelsChanged?.Invoke(LevelsDynamics);
             OnSettingsChanged?.Invoke(Settings);
             OnInventoryChanged?.Invoke(Inventory);
         }
@@ -807,13 +842,13 @@ namespace Zillneuron.Blockmates.Services.SignIn
         }
 
         // DataStoreService flushes the record and its pending flag together.
-        private void PersistCurrent(GameDataDynamic[] levels)
+        private void PersistCurrent(LevelDataDynamic[] levels)
         {
             SetPending(PlayerId, true);
-            localStoreService.Save(levels);
-            this.levels = ProgressRules.Clone(levels);
+            localStoreService.SaveLevelDynamics(levels);
+            this.levelsDynamics = ProgressRules.Clone(levels);
 
-            OnLevelsChanged?.Invoke(Levels);
+            OnLevelsChanged?.Invoke(LevelsDynamics);
         }
 
         private void PersistSettings(SettingsData data)

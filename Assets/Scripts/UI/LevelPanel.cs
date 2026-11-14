@@ -14,6 +14,12 @@ public class LevelPanel : AFragmentView
     private TMP_Text levelText;
 
     [SerializeField]
+    private GameObject starsPanel;
+    
+    [SerializeField]
+    private GameObject[] stars;
+
+    [SerializeField]
     private Image lockImage;
 
     [SerializeField]
@@ -30,11 +36,17 @@ public class LevelPanel : AFragmentView
     {
         base.OnLaunch();
 
-        bool unlocked = levelSelector.Unlocked(level);
+        bool unlocked = levelSelector.Unlocked(level, out int starsCount);
 
         levelButton.interactable = unlocked;
         levelText.gameObject.SetActive(unlocked);
         lockImage.gameObject.SetActive(!unlocked);
+        starsPanel.gameObject.SetActive(unlocked);
+
+        for (int i = 0; i < stars.Length; i++)
+        {
+            stars[i].SetActive(i < starsCount);
+        }
     }
 
     protected override void SetTexts()

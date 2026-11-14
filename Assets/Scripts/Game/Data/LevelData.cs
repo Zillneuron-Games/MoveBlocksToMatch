@@ -39,28 +39,6 @@ public class LevelData
         Statics = null;
     }
 
-    public LevelData(int id, int gameId, int stageId, int stepsMinimum,
-                    Vector2 inscriptionBlockRed, Vector2 inscriptionBlockBlue, Vector2 inscriptionBlockGreen,
-                    Vector2 targetBlockRed, Vector2 targetBlockBlue, Vector2 targetBlockGreen,
-                    List<Vector2> mobileBlocksPositions = null, List<Vector2> staticBlocksositions = null)
-    {
-        Id = id;
-        GameId = gameId;
-        StageId = stageId;
-        MinimumStepsCount = stepsMinimum;
-
-        Red = (Vector2Int)inscriptionBlockRed;
-        Blue = (Vector2Int)inscriptionBlockBlue;
-        Green = (Vector2Int)inscriptionBlockGreen;
-
-        RedTarget = (Vector2Int)targetBlockRed;
-        BlueTarget = (Vector2Int)targetBlockBlue;
-        GreenTarget = (Vector2Int)targetBlockGreen;
-
-        Mobiles = mobileBlocksPositions != null ? mobileBlocksPositions.Select(m => (Vector2Int)m).ToList(): null ;
-        Statics = staticBlocksositions != null ? staticBlocksositions.Select(m => (Vector2Int)m).ToList() : null;
-    }
-
     public bool IsDoubleGame
     {
         get { return Green == GreenTarget; }

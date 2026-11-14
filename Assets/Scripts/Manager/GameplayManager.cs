@@ -125,7 +125,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
 
         LevelData gameData = gameStartData.GetGameData(gameId);
 
-        GameDataDynamic gameDataDynamic = gameStartData.GetGameDataDynamic(gameId);
+        LevelDataDynamic gameDataDynamic = gameStartData.GetGameDataDynamic(gameId);
 
         if (gameData.IsDoubleGame)
         {

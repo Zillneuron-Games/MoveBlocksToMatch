@@ -12,6 +12,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
     [MovedFrom(true, sourceNamespace: "", sourceAssembly: "Assembly-CSharp")]
     public class DataStoreService : MonoSingleton<DataStoreService>
     {
+        private const string LevelDataPath = @"Data/";
         private const string LevelPrefix = "level_data_";
         private const string SettingsPrefix = "settings_data_";
         private const string InventoryPrefix = "inventory_data_";
@@ -27,16 +28,33 @@ namespace Zillneuron.Blockmates.Services.SignIn
             CurrentPlayerId = string.IsNullOrEmpty(playerId) ? null : playerId;
         }
 
+        public LevelData[] LoadLevels()
+        {
+            int levelCount = SettingsManager.Instance.Settings.LevelsCount;
+            LevelData[] levels = new LevelData[levelCount];
+
+            for (int i = 0; i < levels.Length; i++)
+            {
+                int levelId = i + 1;
+                string dataPathFull = string.Format("{0}{1}", LevelDataPath, levelId.ToString());
+
+                TextAsset levelInfoJson = Resources.Load(dataPathFull, typeof(TextAsset)) as TextAsset;
+                levels[i] = JsonUtility.FromJson<LevelData>(levelInfoJson.text);
+            }
+
+            return levels;
+        }
+
         // Existing level API and storage key are preserved exactly.
-        public GameDataDynamic[] Load()
+        public LevelDataDynamic[] LoadLevelDynamics()
         {
             string key = ActiveKey(LevelPrefix);
             
             int levelCount = SettingsManager.Instance.Settings.LevelsCount;
             if (!PlayerPrefs.HasKey(key))
             {
-                GameDataDynamic[] initialLevels = ProgressRules.Normalize(null, levelCount);
-                Save(initialLevels);
+                LevelDataDynamic[] initialLevels = ProgressRules.Normalize(null, levelCount);
+                SaveLevelDynamics(initialLevels);
                 return initialLevels;
             }
 
@@ -52,17 +70,17 @@ namespace Zillneuron.Blockmates.Services.SignIn
                 throw new FormatException("Local level JSON has no Levels array.");
             }
 
-            GameDataDynamic[] levels = ProgressRules.Normalize(envelope.Levels, levelCount);
+            LevelDataDynamic[] levels = ProgressRules.Normalize(envelope.Levels, levelCount);
             if (levels.Length != envelope.Levels.Length ||
                 (levels.Length > 0 && envelope.Levels[0].BestAttempt != levels[0].BestAttempt))
             {
-                Save(levels);
+                SaveLevelDynamics(levels);
             }
 
             return levels;
         }
 
-        public void Save(GameDataDynamic[] levels)
+        public void SaveLevelDynamics(LevelDataDynamic[] levels)
         {
             string key = ActiveKey(LevelPrefix);
 
