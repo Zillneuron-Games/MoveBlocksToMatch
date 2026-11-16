@@ -28,12 +28,11 @@ public class LevelStartData
     public int TotalCoins => totalCoins;
     public Dictionary<ESceneName, string> SceneNames => sceneNames;
 
-    public static LevelStartData CreateInstance()
+    public static LevelStartData CreateInstance(int nextGameId)
     {
         GlobalSettings settings = SettingsManager.Instance.Settings;
         int levelsCount = settings.LevelsCount;
         AccountService account = AccountService.Instance;
-        int nextGameId = account.NextLevel;
         LevelData[] gameData = account.Levels;
         LevelDataDynamic[] gameDataDynamic = account.LevelsDynamics;
 
@@ -64,10 +63,10 @@ public class LevelStartData
         {
             LevelDataDynamic nextGameDataDynamic = gamesDataDynamic[gameDataDynamic.Id];
 
-            AccountService.Instance.SetNextGameId(nextGameDataDynamic.Id);
-
             if (nextGameDataDynamic.NumberOfGamesPlayed == 0)
-            {                
+            {
+                AccountService.Instance.SetNextGameId(nextGameDataDynamic.Id);
+
                 lastGame = nextGameDataDynamic.Id;
             }
         }

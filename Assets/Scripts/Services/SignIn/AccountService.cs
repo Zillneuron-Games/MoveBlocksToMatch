@@ -27,7 +27,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
         private const string OfflineGuestId = "offline_guest_local_only";
         private const string RegistrationPrefix = "account_registering_";
         private const string HintPurchasePrefix = "hint_purchase_";
-        private const string NextLevelId = "account_nextGameId";
+        private const string NextLevelId = "account_nextGame_id";
 
 
         public event Action<LevelDataDynamic[]> OnLevelsChanged;
@@ -187,7 +187,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
             get
             {
                 int lastUnlocked = LastUnlockedLevel;
-                return Mathf.Clamp(PlayerPrefs.GetInt(NextLevelId + "." + PlayerId, lastUnlocked), 1, lastUnlocked);
+                return Mathf.Clamp(PlayerPrefs.GetInt(NextLevelId + "_" + PlayerId, lastUnlocked), 1, lastUnlocked);
             }
         }
 
@@ -226,7 +226,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
 
         public void SetNextGameId(int gameId)
         {
-            PlayerPrefs.SetInt(NextLevelId + "." + PlayerId, gameId);
+            PlayerPrefs.SetInt(NextLevelId + "_" + PlayerId, gameId);
             PlayerPrefs.Save();
         }
 
@@ -883,7 +883,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
             localStoreService.Delete(playerId);
 
             PlayerPrefs.DeleteKey(PendingKey(playerId));
-            PlayerPrefs.DeleteKey(NextLevelId + "." + playerId);
+            PlayerPrefs.DeleteKey(NextLevelId + "_" + playerId);
             PlayerPrefs.Save();
         }
 

@@ -11,6 +11,9 @@ public class LevelsView : ACompleteView, ILevelSelector
     private Canvas canvas;
 
     [SerializeField]
+    private GameplayManager gameplayManager;
+
+    [SerializeField]
     private LevelPanel[] levelPanels;
 
     protected override void OnInitialize()
@@ -36,8 +39,6 @@ public class LevelsView : ACompleteView, ILevelSelector
 
         levels = AccountService.Instance.LevelsDynamics;
         nextGameId = AccountService.Instance.NextLevel;
-
-        Debug.LogError($"Next Game Id : {nextGameId}");
 
         for (int i = 0; i < levelPanels.Length; i++)
         {
@@ -81,7 +82,7 @@ public class LevelsView : ACompleteView, ILevelSelector
 
     public void Select(int level)
     {
-        Debug.LogError($"Level : {level}");
+        gameplayManager.SetNextLevel(level);
 
         ChangeActivityToNextAndReplace<GameplayView>();
     }

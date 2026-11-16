@@ -8782,6 +8782,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 742d1e78e33722e4a818b2ba80c47558, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  gameplayManager: {fileID: 1656581208}
   purchaseManager: {fileID: 1449869132}
   playText: {fileID: 1328079951}
   levelText: {fileID: 826594126}
@@ -33010,6 +33011,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1391e69d23f3df7499f345ea61ee699a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  gameplayManager: {fileID: 1656581208}
   levelPanels:
   - {fileID: 1209153462}
   - {fileID: 758465653}

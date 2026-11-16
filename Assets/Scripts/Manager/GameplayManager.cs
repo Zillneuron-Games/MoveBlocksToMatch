@@ -24,6 +24,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
 
     #region Variables
 
+    private int nextLevelId;
     private int levelsCount;
     private bool hintUsed;
     private EDirection lastHint;
@@ -63,6 +64,9 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
 
     private void Start()
     {
+        InputManager.Instance.eventInput -= HandleInputEvent;
+        InputManager.Instance.eventInput += HandleInputEvent;
+
         hintUsed = true;
         levelsCount = SettingsManager.Instance.Settings.LevelsCount;
         ViewContext.Instance.Construct();
@@ -78,16 +82,24 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
         }
     }
 
+    private void OnDestroy()
+    {
+        InputManager.Instance.eventInput -= HandleInputEvent;
+    }
+
     public void StartGame()
     {
         StartCoroutine(LoadScene());
     }
+    
+    public void SetNextLevel(int levelId)
+    {
+        nextLevelId = levelId;
+    }
 
     private IEnumerator LoadScene()
     {
-        gameStartData = LevelStartData.CreateInstance();
-
-        InputManager.Instance.eventInput += HandleInputEvent;
+        gameStartData = LevelStartData.CreateInstance(nextLevelId);
 
         gameBoardGrid = new GameBoardGrid(7, 5, this);
 
@@ -620,7 +632,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
         }
     }
 
-    public EDirection GetHint()
+    private EDirection GetHint()
     {
         if (currentGame != null)
         {

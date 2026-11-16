@@ -8,6 +8,9 @@ public class MainMenuView : ACompleteView
     private Canvas canvas;
 
     [SerializeField]
+    private GameplayManager gameplayManager;
+
+    [SerializeField]
     private PurchaseManager purchaseManager;
 
     [SerializeField]
@@ -49,6 +52,8 @@ public class MainMenuView : ACompleteView
 
     public void Play_ButtonHandler()
     {
+        gameplayManager.SetNextLevel(AccountService.Instance.NextLevel);
+
         ChangeActivityToNext<GameplayView>();
     }
 
