@@ -147,11 +147,6 @@ namespace Zillneuron.Blockmates.Services.SignIn
             PlayerPrefs.Save();
         }
 
-        public bool HasSave(string playerId)
-        {
-            return PlayerPrefs.HasKey(KeyFor(LevelPrefix, playerId));
-        }
-
         public bool HasSettings(string playerId)
         {
             return PlayerPrefs.HasKey(KeyFor(SettingsPrefix, playerId));

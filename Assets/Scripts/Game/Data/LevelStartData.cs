@@ -1,18 +1,12 @@
-using System;
-using System.Collections.Generic;
-using UnityEngine;
 using Zillneuron.Blockmates.Services.SignIn;
 
 public class LevelStartData
 {
     private int levelsCount;
-    private int totalCoins;
     private int nextToLoadGameId;
-    private int lastGame;
     private LevelData[] gamesData;
     private LevelDataDynamic[] gamesDataDynamic;
-    private Dictionary<ESceneName, string> sceneNames;
-
+   
     public int NextToLoadGame
     {
         get { return nextToLoadGameId; }
@@ -24,10 +18,6 @@ public class LevelStartData
             }
         }
     }
-    public int LastGame => lastGame;
-    public int TotalCoins => totalCoins;
-    public Dictionary<ESceneName, string> SceneNames => sceneNames;
-
     public static LevelStartData CreateInstance(int nextGameId)
     {
         GlobalSettings settings = SettingsManager.Instance.Settings;
@@ -42,15 +32,9 @@ public class LevelStartData
     public LevelStartData(int levelsCount, int nextGameId, LevelData[] gamesData, LevelDataDynamic[] gamesDataDynamic)
     {
         this.levelsCount = levelsCount;
-        this.totalCoins = 0;
         this.NextToLoadGame = nextGameId;
-        this.lastGame = 0;
         this.gamesData = gamesData;
         this.gamesDataDynamic = gamesDataDynamic;
-        this.sceneNames = new Dictionary<ESceneName, string>() { {ESceneName.Load, "LOAD"},
-                                                                 {ESceneName.Menu, "MENU"},
-                                                                 {ESceneName.Game, "GAME"}
-                                                               };
     }
 
     public void UpdateDynamicData(LevelDataDynamic gameDataDynamic)
@@ -66,8 +50,6 @@ public class LevelStartData
             if (nextGameDataDynamic.NumberOfGamesPlayed == 0)
             {
                 AccountService.Instance.SetNextGameId(nextGameDataDynamic.Id);
-
-                lastGame = nextGameDataDynamic.Id;
             }
         }
     }

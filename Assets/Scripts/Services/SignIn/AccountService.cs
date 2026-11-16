@@ -1,6 +1,4 @@
-using GooglePlayGames.BasicApi;
 using System;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Unity.Services.CloudSave;

@@ -1,4 +1,3 @@
-using System;
 
 /// <summary>
 /// Grid tile relative tile side

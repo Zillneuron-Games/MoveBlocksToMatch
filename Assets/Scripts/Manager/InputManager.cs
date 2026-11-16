@@ -105,10 +105,6 @@ public class InputManager : MonoBehaviour
                 }
             }
         }
-        else
-        {
-
-        }
 
 
         if (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow))
@@ -144,11 +140,6 @@ public class InputManager : MonoBehaviour
         else if (Input.GetKeyDown(KeyCode.M))
         {
             ThrowInputEvent(EInputEvent.Menu);
-            return;
-        }
-        else if (Input.GetKeyDown(KeyCode.S))
-        {
-            ThrowInputEvent(EInputEvent.Settings);
             return;
         }
         else if (Input.GetKeyDown(KeyCode.G))

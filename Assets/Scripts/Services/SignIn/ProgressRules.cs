@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 
 namespace Zillneuron.Blockmates.Services.SignIn
 {
@@ -113,11 +112,6 @@ namespace Zillneuron.Blockmates.Services.SignIn
             }
 
             return false;
-        }
-
-        public static bool CanPlay(LevelDataDynamic[] data, int levelId)
-        {
-            return levelId >= 1 && levelId <= LastUnlockedLevel(data);
         }
 
         /// <summary>

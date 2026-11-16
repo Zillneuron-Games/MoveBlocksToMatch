@@ -1,5 +1,4 @@
 using System;
-using UnityEngine;
 using Zillneuron.UILayout;
 
 public class GameOverDialogParameters : ADialogParameters

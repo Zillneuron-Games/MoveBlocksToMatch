@@ -47,11 +47,6 @@ public abstract class AGame
         get { return id; }
     }
 
-    public int PlayedCount
-    {
-        get { return playedNumber; }
-    }
-
     public int StepsCount
     {
         get { return stepsCounter; }
@@ -67,19 +62,9 @@ public abstract class AGame
         get { return gameDataDynamic.BestAttempt; }
     }
 
-    //public int BestCoinsCount
-    //{
-    //    get { return gameDataDynamic.BestCoins; }
-    //}
-
     public int MinimumStepsCount
     {
         get { return stepsMinimum; }
-    }
-
-    public int BackStepsCount
-    {
-        get { return backStepsCounter; }
     }
 
     public LevelDataDynamic DynamicData
@@ -152,7 +137,6 @@ public abstract class AGame
     {
         gameDataDynamic.UpdateBestStep(stepsCounter);
         CalculateCoins();
-        //gameDataDynamic.UpdateBestCoins(coinsCounter);
 
         EventHandler<EventArgs> tempBlockMatchEvent = eventBlocksMatch;
 
