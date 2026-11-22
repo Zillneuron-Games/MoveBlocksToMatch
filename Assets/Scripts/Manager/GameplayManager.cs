@@ -34,12 +34,10 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
     public GameObject inscriptionRed;
     public GameObject inscriptionBlue;
     public GameObject inscriptionYellow;
-    public GameObject inscriptionGreen;
 
     public GameObject targetRed;
     public GameObject targetBlue;
     public GameObject targetYellow;
-    public GameObject targetGreen;
 
     public GameObject[] mobileBlocks;
     public GameObject[] staticBlocks;
@@ -202,10 +200,6 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
         {
             int indexCounter = 1;
 
-            GameObject inscriptionBlockThird = null;
-            GameObject targetThird = null;
-            ChooseRandomBlock(gameData.Id, out inscriptionBlockThird, out targetThird);
-
             SortedDictionary<int, Vector2Int> allBlocksPositions = new SortedDictionary<int, Vector2Int>();
 
             InscriptionBlock inscriptionBlockRed = new InscriptionBlock(indexCounter, inscriptionRed, gameBoardGrid[(int)gameData.Red.x, (int)gameData.Red.y]);
@@ -216,7 +210,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
             allBlocksPositions.Add(indexCounter, gameData.Blue);
             indexCounter++;
 
-            InscriptionBlock inscriptionBlockGreen = new InscriptionBlock(indexCounter, inscriptionBlockThird, gameBoardGrid[(int)gameData.Green.x, (int)gameData.Green.y]);
+            InscriptionBlock inscriptionBlockGreen = new InscriptionBlock(indexCounter, inscriptionYellow, gameBoardGrid[(int)gameData.Green.x, (int)gameData.Green.y]);
             allBlocksPositions.Add(indexCounter, gameData.Green);
             indexCounter++;
 
@@ -226,7 +220,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
             TargetBlock targetBlockBlue = new TargetBlock(indexCounter, targetBlue, gameBoardGrid[(int)gameData.BlueTarget.x, (int)gameData.BlueTarget.y]);
             indexCounter++;
 
-            TargetBlock targetBlockGreen = new TargetBlock(indexCounter, targetThird, gameBoardGrid[(int)gameData.GreenTarget.x, (int)gameData.GreenTarget.y]);
+            TargetBlock targetBlockGreen = new TargetBlock(indexCounter, targetYellow, gameBoardGrid[(int)gameData.GreenTarget.x, (int)gameData.GreenTarget.y]);
             indexCounter++;
 
             List<MobileBlock> mobileBlocks = null;
@@ -299,20 +293,6 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
     {
         OnEndGame();
         ChangeGameplayState(EGameplayState.End);
-    }
-
-    private void ChooseRandomBlock(int gameId, out GameObject currentBlock, out GameObject currentTarget)
-    {
-        if (gameId % 2 == 0)
-        {
-            currentBlock = inscriptionGreen;
-            currentTarget = targetGreen;
-        }
-        else
-        {
-            currentBlock = inscriptionYellow;
-            currentTarget = targetYellow;
-        }
     }
 
     #region Update methods
@@ -613,12 +593,10 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
         inscriptionRed.SetActive(false);
         inscriptionBlue.SetActive(false);
         inscriptionYellow.SetActive(false);
-        inscriptionGreen.SetActive(false);
 
         targetRed.SetActive(false);
         targetBlue.SetActive(false);
         targetYellow.SetActive(false);
-        targetGreen.SetActive(false);
 
         for (int i = 0; i < mobileBlocks.Length; i++)
         {

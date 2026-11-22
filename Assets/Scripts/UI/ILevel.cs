@@ -1,6 +1,6 @@
 
 public interface ILevelSelector
 {
-    bool Unlocked(int level, out int starsCount);
+    void Unlocked(int level, out bool unlocked, out bool nextToPLay, out int starsCount);
     void Select(int level);
 }

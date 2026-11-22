@@ -11,6 +11,18 @@ public class LevelPanel : AFragmentView
     private int level;
 
     [SerializeField]
+    private Image backgroundImage;
+
+    [SerializeField]
+    private Sprite normalSprite;
+
+    [SerializeField]
+    private Sprite nextToPlaySprite;
+
+    [SerializeField]
+    private Sprite lockedSprite;
+
+    [SerializeField]
     private TMP_Text levelText;
 
     [SerializeField]
@@ -36,16 +48,36 @@ public class LevelPanel : AFragmentView
     {
         base.OnLaunch();
 
-        bool unlocked = levelSelector.Unlocked(level, out int starsCount);
+        levelSelector.Unlocked(level, out bool unlocked, out bool nextToPLay, out int starsCount);
 
-        levelButton.interactable = unlocked;
-        levelText.gameObject.SetActive(unlocked);
-        lockImage.gameObject.SetActive(!unlocked);
-        starsPanel.gameObject.SetActive(unlocked);
-
-        for (int i = 0; i < stars.Length; i++)
+        if(!unlocked)
         {
-            stars[i].SetActive(i < starsCount);
+            backgroundImage.sprite = lockedSprite;
+            levelButton.interactable = false;
+            levelText.gameObject.SetActive(false);
+            lockImage.gameObject.SetActive(true);
+            starsPanel.gameObject.SetActive(false);
+        }
+        else if (nextToPLay)
+        {
+            backgroundImage.sprite = nextToPlaySprite;
+            levelButton.interactable = true;
+            levelText.gameObject.SetActive(true);
+            lockImage.gameObject.SetActive(false);
+            starsPanel.gameObject.SetActive(false);
+        }
+        else
+        {
+            backgroundImage.sprite = normalSprite;
+            levelButton.interactable = true;
+            levelText.gameObject.SetActive(true);
+            lockImage.gameObject.SetActive(false);
+            starsPanel.gameObject.SetActive(true);
+
+            for (int i = 0; i < stars.Length; i++)
+            {
+                stars[i].SetActive(i < starsCount);
+            }
         }
     }
 

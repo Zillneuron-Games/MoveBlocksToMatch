@@ -86,16 +86,20 @@ public class LevelsView : ACompleteView, ILevelSelector
         ChangeActivityToNextAndReplace<GameplayView>();
     }
 
-    public bool Unlocked(int level, out int starsCount)
+    public void Unlocked(int level, out bool unlocked, out bool nextToPLay, out int starsCount)
     {
         if (level <= nextGameId)
         {
             starsCount = AccountService.Instance.GetLevelStars(level);
-            return true;
+            nextToPLay = AccountService.Instance.LastUnlockedLevel == level;
+            unlocked = true;
         }
-
-        starsCount = 0;
-        return false;
+        else
+        {
+            starsCount = 0;
+            nextToPLay = false;
+            unlocked = false;
+        }
     }
 
     public void Back_ButtonHandler()

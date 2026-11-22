@@ -14,9 +14,6 @@ public class MenuDialog : ADialog
 
 
     [SerializeField]
-    private GameObject[] stars;
-
-    [SerializeField]
     private TMP_Text minimalStepsText;
 
     [SerializeField]
@@ -47,13 +44,6 @@ public class MenuDialog : ADialog
         bestStepsText.text = $"{LocalizationManager.Instance.GetPhrase(PhraseCollection.BestSteps)} : {bestSteps}";
         restartButtonText.text = currentParameters.RestartButtonName;
         menuButtonText.text = currentParameters.MenuButtonName;
-
-        int starsCount = AccountService.Instance.GetLevelStars(minimalSteps, bestSteps);
-
-        for (int i = 0; i < stars.Length; i++)
-        {
-            stars[i].SetActive(i < starsCount);
-        }
     }
 
     protected override void OnLaunch()
