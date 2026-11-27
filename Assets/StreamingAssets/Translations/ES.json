@@ -2,103 +2,103 @@
     "Phrases": [
         {
             "Key": "Play",
-            "Value": "Play"
+            "Value": "Jugar"
         },
         {
             "Key": "Level",
-            "Value": "Level"
+            "Value": "Nivel"
         },
         {
             "Key": "Next",
-            "Value": "Next"
+            "Value": "Seguir"
         },
         {
             "Key": "Steps",
-            "Value": "Steps"
+            "Value": "Jugadas"
         },
         {
             "Key": "MinimalSteps",
-            "Value": "Minimal Steps"
+            "Value": "Mín. jugadas"
         },
         {
             "Key": "BestSteps",
-            "Value": "Best Steps"
+            "Value": "Récord"
         },
         {
             "Key": "Restart",
-            "Value": "Restart"
+            "Value": "Repetir"
         },
         {
             "Key": "Menu",
-            "Value": "Menu"
+            "Value": "Menú"
         },
         {
             "Key": "Cancel",
-            "Value": "Cancel"
+            "Value": "Cancelar"
         },
         {
             "Key": "ErrorDefault",
-            "Value": "Something went wrong.\nPlease restart the game."
+            "Value": "Algo salió mal.\nReinicia el juego."
         },
         {
             "Key": "ErrorAvailableSteps",
-            "Value": "There are no more moves available.\nPlease restart the game."
+            "Value": "No quedan jugadas.\nReinicia el juego."
         },
         {
             "Key": "ErrorStepsCount",
-            "Value": "Too many moves.\nPlease restart the game."
+            "Value": "Demasiadas jugadas.\nReinicia el juego."
         },
         {
             "Key": "AdsItemTitle",
-            "Value": "{0} hints"
+            "Value": "{0} pistas"
         },
         {
             "Key": "AdsItemPrice",
-            "Value": "Watch"
+            "Value": "Ver"
         },
         {
             "Key": "RestorePurchase",
-            "Value": "Restore Purchase"
+            "Value": "Restaurar compras"
         },
         {
             "Key": "Sound",
-            "Value": "Sound"
+            "Value": "Sonido"
         },
         {
             "Key": "Music",
-            "Value": "Music"
+            "Value": "Música"
         },
         {
             "Key": "Language",
-            "Value": "Language"
+            "Value": "Idioma"
         },
         {
             "Key": "AboutUs",
-            "Value": "About Us"
+            "Value": "Acerca de"
         },
         {
             "Key": "ContactUs",
-            "Value": "Contact Us"
+            "Value": "Contacto"
         },
         {
             "Key": "Help",
-            "Value": "Help"
+            "Value": "Ayuda"
         },
         {
             "Key": "TermsAndConditions",
-            "Value": "Terms"
+            "Value": "Términos"
         },
         {
             "Key": "PrivacyPolicy",
-            "Value": "Privacy Policy"
+            "Value": "Privacidad"
         },
         {
             "Key": "SignIn",
-            "Value": "Sign In"
+            "Value": "Entrar"
         },
         {
             "Key": "SignOut",
-            "Value": "Sign Out"
+            "Value": "Salir"
         }
     ]
 }

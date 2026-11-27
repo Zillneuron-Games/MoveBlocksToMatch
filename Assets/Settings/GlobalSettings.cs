@@ -41,6 +41,10 @@ public sealed class GlobalSettings : ScriptableObject
     [SerializeField]
     private int twoStartThresholdInPercentage;
 
+    [Header("Block Motion")]
+    [SerializeField]
+    private BlockMotionSettings blockMotion = new BlockMotionSettings();
+
     [Header("Shop")]
     [SerializeField, Min(0)]
     private int fromAdsProductsCount;
@@ -137,6 +141,14 @@ public sealed class GlobalSettings : ScriptableObject
         get
         {
             return twoStartThresholdInPercentage;
+        }
+    }
+
+    public BlockMotionSettings BlockMotion
+    {
+        get
+        {
+            return blockMotion;
         }
     }
 

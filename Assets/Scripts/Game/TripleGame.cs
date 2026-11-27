@@ -418,7 +418,7 @@ public class TripleGame : AGame
         }
     }
 
-    public override void MoveBlockObjects(float lerpAlpha, float minDistance)
+    public override void MoveBlockObjects(float deltaTime)
     {
         List<ABlock> allBlocks = new List<ABlock>();
 
@@ -434,25 +434,10 @@ public class TripleGame : AGame
             }
         }
 
-        foreach (ABlock block in allBlocks)
+        // Paper-like slide; the move counts as finished only when the last block has landed exactly on its cell.
+        if (!AnimateBlocks(allBlocks, deltaTime))
         {
-            if (Vector3.Distance(block.AnchoredPosition, block.CurrentTile.AnchoredPosition) >= minDistance)
-            {
-                block.AnchoredPosition = Vector3.Lerp(block.AnchoredPosition, block.CurrentTile.AnchoredPosition, lerpAlpha);
-            }
-            else
-            {
-                block.AnchoredPosition = block.CurrentTile.AnchoredPosition;
-            }
-        }
-
-
-        foreach (ABlock block in allBlocks)
-        {
-            if (block.AnchoredPosition != block.CurrentTile.AnchoredPosition)
-            {
-                return;
-            }
+            return;
         }
 
         ThrowTransitOverEvent();

@@ -15,7 +15,13 @@ public class GameplayView : ACompleteView
     private PurchaseManager purchaseManager;
 
     [SerializeField]
+    private TMP_Text stepsLabelText;
+
+    [SerializeField]
     private TMP_Text stepsText;
+
+    [SerializeField]
+    private TMP_Text levelLabelText;
 
     [SerializeField]
     private TMP_Text levelText;
@@ -129,8 +135,10 @@ public class GameplayView : ACompleteView
 
     private void StartGame(int level, int steps)
     {
-        levelText.text = $"{LocalizationManager.Instance.GetPhrase(PhraseCollection.Level)} : {level}";
-        stepsText.text = $"{LocalizationManager.Instance.GetPhrase(PhraseCollection.Steps)} : {steps}";
+        stepsLabelText.text = $"{LocalizationManager.Instance.GetPhrase(PhraseCollection.Steps)} :";
+        stepsText.text = steps.ToString();
+        levelLabelText.text = $"{LocalizationManager.Instance.GetPhrase(PhraseCollection.Level)} :";
+        levelText.text = level.ToString();
     }
 
     private void UpdateSteps(int steps)
@@ -140,7 +148,7 @@ public class GameplayView : ACompleteView
             directionImages[i].gameObject.SetActive(false);
         }
 
-        stepsText.text = $"{LocalizationManager.Instance.GetPhrase(PhraseCollection.Steps)} : {steps}";
+        stepsText.text = steps.ToString();
     }
 
     private void ShowHint(EDirection direction)

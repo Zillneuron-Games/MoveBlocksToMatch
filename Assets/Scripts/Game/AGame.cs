@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 public abstract class AGame
 {
@@ -37,6 +38,9 @@ public abstract class AGame
 
     protected GameBoardGrid gameBoardGrid;
     protected LevelDataDynamic gameDataDynamic;
+
+    private readonly BlockMotionGroup blockMotion = new BlockMotionGroup();
+    private float cellSize;
 
     #endregion Variables
 
@@ -202,11 +206,46 @@ public abstract class AGame
 
     public abstract void RemoveBlockObjects();
 
-    public abstract void MoveBlockObjects(float lerpAlpha, float minDistance);
+    public abstract void MoveBlockObjects(float deltaTime);
 
     public abstract Board GetBoardState();
 
     protected abstract void StartStoneMatchEffects();
+
+    /// <summary>
+    /// Animates the given blocks from where they are to their current tiles.
+    /// Starts a new slide on the first call of a transit; returns true once every block has landed exactly on its cell.
+    /// </summary>
+    protected bool AnimateBlocks(List<ABlock> blocks, float deltaTime)
+    {
+        if (!blockMotion.IsRunning)
+        {
+            blockMotion.Begin(blocks, GetCellSize(), SettingsManager.Instance.Settings.BlockMotion);
+        }
+
+        return blockMotion.Advance(deltaTime);
+    }
+
+    /// <summary>Stops any running slide and snaps every block to its cell. Safe to call at any time.</summary>
+    public void StopBlockMotion()
+    {
+        blockMotion.Stop();
+    }
+
+    private float GetCellSize()
+    {
+        if (cellSize <= 0f)
+        {
+            Tile first = gameBoardGrid[0, 0];
+            Tile second = gameBoardGrid[1, 0];
+            if (first != null && second != null)
+            {
+                cellSize = Vector3.Distance(first.AnchoredPosition, second.AnchoredPosition);
+            }
+        }
+
+        return cellSize;
+    }
 
     #endregion Methods
 }

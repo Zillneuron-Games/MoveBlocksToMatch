@@ -2,31 +2,31 @@
     "Phrases": [
         {
             "Key": "Play",
-            "Value": "Play"
+            "Value": "Jouer"
         },
         {
             "Key": "Level",
-            "Value": "Level"
+            "Value": "Niveau"
         },
         {
             "Key": "Next",
-            "Value": "Next"
+            "Value": "Suite"
         },
         {
             "Key": "Steps",
-            "Value": "Steps"
+            "Value": "Coups"
         },
         {
             "Key": "MinimalSteps",
-            "Value": "Minimal Steps"
+            "Value": "Coups minimum"
         },
         {
             "Key": "BestSteps",
-            "Value": "Best Steps"
+            "Value": "Record"
         },
         {
             "Key": "Restart",
-            "Value": "Restart"
+            "Value": "Rejouer"
         },
         {
             "Key": "Menu",
@@ -34,71 +34,71 @@
         },
         {
             "Key": "Cancel",
-            "Value": "Cancel"
+            "Value": "Annuler"
         },
         {
             "Key": "ErrorDefault",
-            "Value": "Something went wrong.\nPlease restart the game."
+            "Value": "Un problème est survenu.\nRedémarrez le jeu."
         },
         {
             "Key": "ErrorAvailableSteps",
-            "Value": "There are no more moves available.\nPlease restart the game."
+            "Value": "Aucun coup n'est possible.\nRedémarrez le jeu."
         },
         {
             "Key": "ErrorStepsCount",
-            "Value": "Too many moves.\nPlease restart the game."
+            "Value": "Trop de coups.\nRedémarrez le jeu."
         },
         {
             "Key": "AdsItemTitle",
-            "Value": "{0} hints"
+            "Value": "{0} indices"
         },
         {
             "Key": "AdsItemPrice",
-            "Value": "Watch"
+            "Value": "Voir"
         },
         {
             "Key": "RestorePurchase",
-            "Value": "Restore Purchase"
+            "Value": "Restaurer l'achat"
         },
         {
             "Key": "Sound",
-            "Value": "Sound"
+            "Value": "Son"
         },
         {
             "Key": "Music",
-            "Value": "Music"
+            "Value": "Musique"
         },
         {
             "Key": "Language",
-            "Value": "Language"
+            "Value": "Langue"
         },
         {
             "Key": "AboutUs",
-            "Value": "About Us"
+            "Value": "À propos"
         },
         {
             "Key": "ContactUs",
-            "Value": "Contact Us"
+            "Value": "Contact"
         },
         {
             "Key": "Help",
-            "Value": "Help"
+            "Value": "Aide"
         },
         {
             "Key": "TermsAndConditions",
-            "Value": "Terms"
+            "Value": "CGU"
         },
         {
             "Key": "PrivacyPolicy",
-            "Value": "Privacy Policy"
+            "Value": "Confidentialité"
         },
         {
             "Key": "SignIn",
-            "Value": "Sign In"
+            "Value": "Connexion"
         },
         {
             "Key": "SignOut",
-            "Value": "Sign Out"
+            "Value": "Déconnexion"
         }
     ]
 }

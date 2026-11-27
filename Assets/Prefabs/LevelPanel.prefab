@@ -944,6 +944,8 @@ GameObject:
   - component: {fileID: 3417964402894120779}
   - component: {fileID: 4964490748366001153}
   - component: {fileID: 8309748217754686477}
+  - component: {fileID: 4772410765744382011}
+  - component: {fileID: 2817143268908913506}
   m_Layer: 5
   m_Name: SelectButton
   m_TagString: Untagged
@@ -1039,3 +1041,28 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
+--- !u!114 &4772410765744382011
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8384365059874442520}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 060620c029024ea195110d8486a6d419, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &2817143268908913506
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8384365059874442520}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cff5680e6be649b6a30780fa875ce413, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  fadeWhenDisabled: 0

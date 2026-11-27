@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using Zillneuron.Utilities;
 using Zillneuron.Blockmates.Services.SignIn;
@@ -6,6 +7,8 @@ public class SoundManager :MonoSingleton<SoundManager>
 {
     private bool soundOn;
     private bool musicOn;
+    private bool musicStarted;
+    private bool musicPaused;
     private AccountService accountService;
 
     [SerializeField]
@@ -22,18 +25,32 @@ public class SoundManager :MonoSingleton<SoundManager>
     {
         base.OnInstanceCreated();
 
+        // One SoundManager (with its child AudioSources) lives for the whole session.
+        // MonoSingleton destroys any duplicate that a later scene load would create.
+        DontDestroyOnLoad(transform.root.gameObject);
+
+        if (backgroundMusic != null)
+        {
+            backgroundMusic.loop = true;
+        }
+
         accountService = AccountService.Instance;
-        accountService.OnSettingsChanged += ApplySettings;
-        soundOn = accountService.SoundEnabled;
-        musicOn = accountService.MusicEnabled;
+        if (accountService != null)
+        {
+            accountService.OnSettingsChanged += ApplySettings;
+            soundOn = accountService.SoundEnabled;
+            musicOn = accountService.MusicEnabled;
+        }
     }
 
-    private void Start()
+    private IEnumerator Start()
     {
-        if (!musicOn)
-        {
-            backgroundMusic.Pause();
-        }
+        // LoadingView.Start restores the saved profile during the first frame.
+        // Waiting one frame applies the saved Music setting before the first note plays.
+        yield return null;
+
+        musicStarted = true;
+        UpdateMusic();
     }
 
     private void OnDestroy()
@@ -46,36 +63,87 @@ public class SoundManager :MonoSingleton<SoundManager>
 
     public void SwitchSound(bool on)
     {
+        if (accountService == null)
+        {
+            return;
+        }
+
         accountService.SetSoundEnabled(on);
     }
 
     public void SwitchMusic(bool on)
     {
+        if (accountService == null)
+        {
+            return;
+        }
+
         accountService.SetMusicEnabled(on);
     }
 
     private void ApplySettings(SettingsData settings)
     {
         soundOn = settings.SoundEnabled;
-        if (musicOn == settings.MusicEnabled)
+        if (!soundOn)
+        {
+            StopSoundEffects();
+        }
+
+        musicOn = settings.MusicEnabled;
+        UpdateMusic();
+    }
+
+    private void UpdateMusic()
+    {
+        if (!musicStarted || backgroundMusic == null)
         {
             return;
         }
 
-        musicOn = settings.MusicEnabled;
-        if (musicOn)
+        if (!musicOn)
         {
-            backgroundMusic.Play();
+            if (backgroundMusic.isPlaying)
+            {
+                backgroundMusic.Pause();
+                musicPaused = true;
+            }
+
+            return;
+        }
+
+        if (backgroundMusic.isPlaying)
+        {
+            return;
+        }
+
+        // Resume from the paused position; start from the beginning only the first time.
+        if (musicPaused)
+        {
+            backgroundMusic.UnPause();
+            musicPaused = false;
         }
         else
         {
-            backgroundMusic.Pause();
+            backgroundMusic.Play();
+        }
+    }
+
+    private void StopSoundEffects()
+    {
+        if (moveSound != null)
+        {
+            moveSound.Stop();
+        }
+
+        if (buttonSound != null)
+        {
+            buttonSound.Stop();
         }
     }
 
     public void PlayMoveSound()
     {
-        if (!soundOn)
+        if (!soundOn || moveSound == null)
         {
             return;
         }
@@ -85,7 +153,7 @@ public class SoundManager :MonoSingleton<SoundManager>
 
     public void StopMoveSound()
     {
-        if (!soundOn)
+        if (moveSound == null)
         {
             return;
         }
@@ -95,11 +163,21 @@ public class SoundManager :MonoSingleton<SoundManager>
 
     public void PlayButtonSound()
     {
-        if (!soundOn)
+        if (!soundOn || buttonSound == null)
         {
             return;
         }
 
-        buttonSound.Play();
+        // PlayOneShot lets quick repeated clicks overlap instead of cutting each other off.
+        // A non-clip Audio Generator can't be one-shot, so fall back to Play().
+        AudioClip clip = buttonSound.clip;
+        if (clip != null)
+        {
+            buttonSound.PlayOneShot(clip);
+        }
+        else
+        {
+            buttonSound.Play();
+        }
     }
 }

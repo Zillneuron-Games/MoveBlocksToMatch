@@ -279,6 +279,8 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
 
     private void DestroyGame()
     {
+        // A restart can arrive mid-slide: finish it instantly so no block keeps a lifted pose or moves afterwards.
+        currentGame.StopBlockMotion();
         currentGame.RemoveBlockObjects();
 
         currentGame.eventFinalTransform -= HandleFinalTransform;
@@ -304,8 +306,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
 
     private void UpdateTransit()
     {
-        GlobalSettings settings = SettingsManager.Instance.Settings;
-        currentGame.MoveBlockObjects(Time.deltaTime * settings.BlockMovementSpeed, settings.StoppingDistance);
+        currentGame.MoveBlockObjects(Time.deltaTime);
     }
 
     private void UpdatePause()
