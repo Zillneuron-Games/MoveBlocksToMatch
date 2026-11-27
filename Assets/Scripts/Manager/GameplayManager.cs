@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using Zillneuron.Blockmates.Services.SignIn;
 using Zillneuron.UILayout;
@@ -26,6 +27,10 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
     private int nextLevelId;
     private int levelsCount;
     private bool hintUsed;
+
+    // Changes on every move, undo and new game; a hint computed for an older board is discarded.
+    private int boardVersion;
+    private bool hintSearchRunning;
     private EDirection lastHint;
     private EErrorType lastError;
 
@@ -117,13 +122,18 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
             case EGameplayState.Pause:;break;
             case EGameplayState.End: ; break;
             case EGameplayState.Error: ; break;
-            case EGameplayState.Win: UIManager.Instance.Disable(); UIManager.Instance.ChangeGameplayState(this.gameplayState, null); break;
-            case EGameplayState.Transit: UIManager.Instance.Disable(); UIManager.Instance.ChangeGameplayState(this.gameplayState, null); break;
+            case EGameplayState.Win: ; break;
+            case EGameplayState.Transit: ; break;
         }
     }
 
     private void CreateGame(int gameId)
     {
+        // A win schedules EndGame after the results delay; a Restart/Next inside that delay
+        // must not let it fire on the new level (it would switch the new level to End).
+        CancelInvoke(nameof(EndGame));
+        boardVersion++;
+
         if (currentGame != null)
         {
             DestroyGame();
@@ -271,8 +281,6 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
         currentGame.eventTransitOver += HandleTransitOver;
         currentGame.eventError += HandleError;
 
-        UIManager.Instance.CreateGame(currentGame.MinimumStepsCount, currentGame.BestStepsCount/*, currentGame.BestCoinsCount*/);
-
         OnStartGame();
         ChangeGameplayState(EGameplayState.Gameplay);
     }
@@ -375,20 +383,34 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
                 HandleHintButtonClick();
                 break;
 
+            // Each shortcut only acts in the state where its on-screen button exists
+            // (keyboard M/N/G could otherwise open menus over dialogs or skip to a locked level).
             case EInputEvent.Menu:
-                HandleMenuButtonClick();
+                if (gameplayState == EGameplayState.Gameplay)
+                {
+                    HandleMenuButtonClick();
+                }
                 break;
 
             case EInputEvent.Next:
-                HandleNextButtonClick();
+                if (gameplayState == EGameplayState.Win || gameplayState == EGameplayState.End)
+                {
+                    HandleNextButtonClick();
+                }
                 break;
 
             case EInputEvent.Settings:
-                HandleSettingsButtonClick();
+                if (gameplayState == EGameplayState.Gameplay)
+                {
+                    HandleSettingsButtonClick();
+                }
                 break;
 
             case EInputEvent.Play:
-                HandlePlayButtonClick();
+                if (gameplayState == EGameplayState.Pause)
+                {
+                    HandlePlayButtonClick();
+                }
                 break;
 
             case EInputEvent.Reload:
@@ -403,6 +425,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
 
     private void HandleFinalTransform(object sender, EventArgs args)
     {
+        boardVersion++;
         ChangeGameplayState(EGameplayState.Transit);
     }
 
@@ -421,8 +444,6 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
 
         gameStartData.UpdateDynamicData(currentGame.DynamicData);
 
-        UIManager.Instance.UpdateGameInfo(currentGame.StepsCount, currentGame.BestStepsCount, currentGame.CoinsCount/*, currentGame.BestCoinsCount*/);
-
         Invoke(nameof(EndGame), SettingsManager.Instance.Settings.ResultsDelay);
     }
 
@@ -434,15 +455,43 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
         ChangeGameplayState(EGameplayState.Error);
     }
 
-    private void HandleHintButtonClick()
+    private async void HandleHintButtonClick()
     {
         AccountService account = AccountService.Instance;
-        if (!hintUsed || gameplayState != EGameplayState.Gameplay || !account.IsReady || account.Hints == 0 || onShowHint == null)
+        if (!hintUsed || hintSearchRunning || gameplayState != EGameplayState.Gameplay || !account.IsReady || account.Hints == 0 || onShowHint == null || currentGame == null)
         {
             return;
         }
 
-        EDirection direction = GetHint();
+        // The search runs off the main thread so large levels never freeze the game.
+        AGame game = currentGame;
+        int version = boardVersion;
+        Board board = game.GetBoardState();
+        int maxStates = SettingsManager.Instance.Settings.HintMaxSearchStates;
+
+        EDirection direction;
+        hintSearchRunning = true;
+        try
+        {
+            Vector2Int found = await Task.Run(() => new Hint(board, maxStates).GetHint());
+            direction = ToEDirection(found);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogException(exception);
+            return;
+        }
+        finally
+        {
+            hintSearchRunning = false;
+        }
+
+        // Back on the main thread: drop the result if the board changed or the game left play meanwhile.
+        if (this == null || currentGame != game || boardVersion != version || gameplayState != EGameplayState.Gameplay || !hintUsed)
+        {
+            return;
+        }
+
         if (direction == EDirection.None || !account.TrySpendHints())
         {
             return;
@@ -610,30 +659,23 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
         }
     }
 
-    private EDirection GetHint()
+    private static EDirection ToEDirection(Vector2Int direction)
     {
-        if (currentGame != null)
+        if (direction == Direction2D.Up)
         {
-            Board board = currentGame.GetBoardState();
-            Hint hintManager = new Hint(board);
-            Vector2Int direction = hintManager.GetAStarHint();
-
-            if (direction == Direction2D.Up)
-            {
-                return EDirection.Up;
-            }
-            else if (direction == Direction2D.Down)
-            {
-                return EDirection.Down;
-            }
-            else if (direction == Direction2D.Left)
-            {
-                return EDirection.Left;
-            }
-            else if (direction == Direction2D.Right)
-            {
-                return EDirection.Right;
-            }
+            return EDirection.Up;
+        }
+        else if (direction == Direction2D.Down)
+        {
+            return EDirection.Down;
+        }
+        else if (direction == Direction2D.Left)
+        {
+            return EDirection.Left;
+        }
+        else if (direction == Direction2D.Right)
+        {
+            return EDirection.Right;
         }
 
         return EDirection.None;

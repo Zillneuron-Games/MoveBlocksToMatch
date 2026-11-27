@@ -4,6 +4,7 @@ using UnityEngine;
 public class DialogBackgroundController : MonoBehaviour
 {
     private static readonly Stack<DialogBackgroundController> dialogs;
+    private static bool isQuitting;
 
     [SerializeField]
     private GameObject background;
@@ -18,6 +19,22 @@ public class DialogBackgroundController : MonoBehaviour
         dialogs = new Stack<DialogBackgroundController>();
     }
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        // Also covers Enter Play Mode without domain reload.
+        isQuitting = false;
+        dialogs.Clear();
+        Application.quitting -= HandleApplicationQuitting;
+        Application.quitting += HandleApplicationQuitting;
+    }
+
+    private static void HandleApplicationQuitting()
+    {
+        isQuitting = true;
+        dialogs.Clear();
+    }
+
     private void OnEnable()
     {
         dialogs.Push(this);
@@ -28,6 +45,12 @@ public class DialogBackgroundController : MonoBehaviour
 
     private void OnDisable()
     {
+        // During teardown the hierarchy is being deactivated and Unity refuses sibling changes.
+        if (isQuitting || dialogs.Count == 0)
+        {
+            return;
+        }
+
         if (dialogs.Peek() == this)
         {
             dialogs.Pop();

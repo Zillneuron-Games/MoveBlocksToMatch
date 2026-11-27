@@ -14,6 +14,12 @@ public class InputManager : MonoBehaviour
 
     public event EventHandler<InputEventArgs> eventInput;
 
+    /// <summary>
+    /// Raised when Escape / Android Back is pressed while input is disabled (a dialog is open),
+    /// so the owner of the dialog can close it the same way its close button does.
+    /// </summary>
+    public event Action eventEscapeWhileDisabled;
+
     private void Awake()
     {
         // If there is an instance, and it's not me, delete myself.
@@ -35,6 +41,17 @@ public class InputManager : MonoBehaviour
 
     private void Update()
     {
+        if (!isActive)
+        {
+            // Swipes and keys must not reach gameplay behind an open dialog; only Escape/Back is forwarded.
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                eventEscapeWhileDisabled?.Invoke();
+            }
+
+            return;
+        }
+
         InputListener();
     }
 

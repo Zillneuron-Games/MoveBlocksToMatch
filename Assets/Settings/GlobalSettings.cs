@@ -45,6 +45,10 @@ public sealed class GlobalSettings : ScriptableObject
     [SerializeField]
     private BlockMotionSettings blockMotion = new BlockMotionSettings();
 
+    [Header("Hint")]
+    [SerializeField, Min(0), Tooltip("Hint search gives up (no hint, nothing spent) after expanding this many board states. 0 = no limit.")]
+    private int hintMaxSearchStates = 20000;
+
     [Header("Shop")]
     [SerializeField, Min(0)]
     private int fromAdsProductsCount;
@@ -149,6 +153,14 @@ public sealed class GlobalSettings : ScriptableObject
         get
         {
             return blockMotion;
+        }
+    }
+
+    public int HintMaxSearchStates
+    {
+        get
+        {
+            return hintMaxSearchStates;
         }
     }
 

@@ -78,6 +78,8 @@ public class ButtonPressEffect : MonoBehaviour, IPointerDownHandler, IPointerUpH
     private Coroutine tween;
     private CanvasGroup canvasGroup;
     private bool wasInteractable = true;
+    private Canvas rootCanvas;
+    private bool wasHidden;
 
     private void Awake()
     {
@@ -85,6 +87,11 @@ public class ButtonPressEffect : MonoBehaviour, IPointerDownHandler, IPointerUpH
         target = (RectTransform)transform;
         restScale = target.localScale;
         restRotation = target.localRotation;
+
+        // Views hide by disabling their canvas, which leaves this component running; Update skips work while hidden.
+        // GetComponentsInParent lists nearest first, so the last entry is the top-most canvas (the one views toggle).
+        Canvas[] parentCanvases = GetComponentsInParent<Canvas>(true);
+        rootCanvas = parentCanvases.Length > 0 ? parentCanvases[parentCanvases.Length - 1] : null;
     }
 
     private void OnEnable()
@@ -96,6 +103,16 @@ public class ButtonPressEffect : MonoBehaviour, IPointerDownHandler, IPointerUpH
 
     private void Update()
     {
+        if (rootCanvas != null && !rootCanvas.enabled)
+        {
+            wasHidden = true;
+            return;
+        }
+
+        // Coming back from hidden: show the right disabled look at once, as OnEnable does.
+        bool showInstantly = wasHidden;
+        wasHidden = false;
+
         bool interactable = CanAnimate();
         if (interactable != wasInteractable)
         {
@@ -111,7 +128,7 @@ public class ButtonPressEffect : MonoBehaviour, IPointerDownHandler, IPointerUpH
             }
         }
 
-        SetAlpha(TargetAlpha(), false);
+        SetAlpha(TargetAlpha(), showInstantly);
     }
 
     private void OnDisable()

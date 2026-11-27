@@ -1,13 +1,17 @@
 using UnityEngine;
+using UnityEngine.UI;
 using Zillneuron.UILayout;
 using Zillneuron.Blockmates.Services.SignIn;
 
 public class LevelsView : ACompleteView, ILevelSelector
 {
-    private LevelDataDynamic[] levels;
     private int nextGameId;
+    // Cached once per launch: AccountService.LastUnlockedLevel re-normalizes every level's progress on each call.
+    private int lastUnlockedLevel;
 
     private Canvas canvas;
+    private CanvasGroup canvasGroup;
+    private GraphicRaycaster raycaster;
 
     [SerializeField]
     private GameplayManager gameplayManager;
@@ -20,6 +24,17 @@ public class LevelsView : ACompleteView, ILevelSelector
         base.OnInitialize();
 
         canvas = GetComponentInParent<Canvas>(true);
+
+        // This canvas holds ~1,000 graphics (105 level panels). Switching the Canvas component off and on
+        // re-registers every one of them, which made leaving this view a ~60 ms hitch. After the first launch the
+        // canvas stays enabled and is hidden through a CanvasGroup instead (invisible, no raycasts).
+        canvasGroup = canvas.GetComponent<CanvasGroup>();
+        if (canvasGroup == null)
+        {
+            canvasGroup = canvas.gameObject.AddComponent<CanvasGroup>();
+        }
+
+        raycaster = canvas.GetComponent<GraphicRaycaster>();
     }
 
     protected override void ConstructFragments()
@@ -36,8 +51,8 @@ public class LevelsView : ACompleteView, ILevelSelector
     {
         base.LaunchFragments();
 
-        levels = AccountService.Instance.LevelsDynamics;
         nextGameId = AccountService.Instance.NextLevel;
+        lastUnlockedLevel = AccountService.Instance.LastUnlockedLevel;
 
         for (int i = 0; i < levelPanels.Length; i++)
         {
@@ -70,13 +85,25 @@ public class LevelsView : ACompleteView, ILevelSelector
         base.OnLaunch();
 
         canvas.enabled = true;
+        SetVisible(true);
     }
 
     protected override void OnFinish()
     {
         base.OnFinish();
 
-        canvas.enabled = false;
+        SetVisible(false);
+    }
+
+    private void SetVisible(bool visible)
+    {
+        canvasGroup.alpha = visible ? 1f : 0f;
+        canvasGroup.blocksRaycasts = visible;
+
+        if (raycaster != null)
+        {
+            raycaster.enabled = visible;
+        }
     }
 
     public void Select(int level)
@@ -91,7 +118,7 @@ public class LevelsView : ACompleteView, ILevelSelector
         if (level <= nextGameId)
         {
             starsCount = AccountService.Instance.GetLevelStars(level);
-            nextToPLay = AccountService.Instance.LastUnlockedLevel == level;
+            nextToPLay = lastUnlockedLevel == level;
             unlocked = true;
         }
         else

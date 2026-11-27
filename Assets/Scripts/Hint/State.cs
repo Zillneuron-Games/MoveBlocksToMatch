@@ -1,4 +1,3 @@
-using System.Linq;
 
 public class State
 {
@@ -7,6 +6,14 @@ public class State
     public int EstimatedTotalCost; // f = g + h
     public State Parent;
     public Vector2Int MoveDirection;
+
+    // Insertion order in the solver's open set; breaks ties between distinct positions.
+    public long Sequence;
+
+    // The hash is read on every comparison in the solver's sorted open set, so it is computed once.
+    // Pawns is never modified after a State is created.
+    private int hash;
+    private bool hashComputed;
 
     public State(int cost, int estimated, Vector2Int[] pawns, Vector2Int moveDir, State parent)
     {
@@ -36,8 +43,21 @@ public class State
             return false;
         }
 
-        // Compare array content
-        return Pawns.SequenceEqual(other.Pawns);
+        // Compare array content (same result as SequenceEqual, without boxing).
+        if (Pawns.Length != other.Pawns.Length)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < Pawns.Length; i++)
+        {
+            if (!Pawns[i].Equals(other.Pawns[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public override int GetHashCode()
@@ -47,15 +67,22 @@ public class State
             return 0;
         }
 
-        // Combine hash codes of all points
-        unchecked
+        if (!hashComputed)
         {
-            int hash = 17;
-            foreach (var block in Pawns)
+            // Combine hash codes of all points
+            unchecked
             {
-                hash = hash * 31 + block.GetHashCode();
+                int value = 17;
+                foreach (var block in Pawns)
+                {
+                    value = value * 31 + block.GetHashCode();
+                }
+                hash = value;
             }
-            return hash;
+
+            hashComputed = true;
         }
+
+        return hash;
     }
 }

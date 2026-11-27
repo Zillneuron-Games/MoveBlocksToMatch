@@ -1,46 +1,135 @@
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 public class Hint
 {
-    private int width;
-    private int height;
-    private Board board;
-    private Vector2Int[] pawns;
-    private Vector2Int[] blocks;
+    private static readonly Vector2Int[] Directions = new Vector2Int[]
+    {
+        Direction2D.Up, Direction2D.Down, Direction2D.Left, Direction2D.Right
+    };
 
-    public Hint(Board board)
+    // Fallback when the main search hits its limit: weighted A* (f = g + w * h) trades a slightly longer
+    // route for a much smaller search. Tried in this order; each gets twice the main search's limit.
+    private static readonly int[] FallbackWeights = new int[] { 2, 5, 10 };
+
+    // Ordered by estimated total cost, then insertion order (no hash key: only used by the fallback).
+    private static readonly IComparer<State> FallbackComparer = Comparer<State>.Create((a, b) =>
+    {
+        int cmp = a.EstimatedTotalCost.CompareTo(b.EstimatedTotalCost);
+        return cmp != 0 ? cmp : a.Sequence.CompareTo(b.Sequence);
+    });
+
+    // Estimated total cost, then state hash, then insertion order. The last key keeps distinct positions
+    // that tie on cost and hash in the set (previously one of them was silently dropped, which could hide
+    // the only route to the solution, e.g. level 28).
+    private static readonly IComparer<State> OpenSetComparer = Comparer<State>.Create((a, b) =>
+    {
+        int cmp = a.EstimatedTotalCost.CompareTo(b.EstimatedTotalCost);
+        if (cmp != 0)
+        {
+            return cmp;
+        }
+
+        cmp = a.GetHashCode().CompareTo(b.GetHashCode());
+        return cmp != 0 ? cmp : a.Sequence.CompareTo(b.Sequence);
+    });
+
+    private const int EmptyCell = -1;
+    private const int StaticCell = 0;
+
+    private readonly int width;
+    private readonly int height;
+    private readonly Board board;
+    private readonly Vector2Int[] pawns;
+    private readonly Vector2Int[] blocks;
+    private readonly int maxExpandedStates;
+
+    // Scratch buffers reused by every simulated move (cell index = x * height + y).
+    private readonly int[] cells;
+    private Vector2Int[] positionsByPawn;
+    private bool[] pawnPresent;
+
+    public Hint(Board board) : this(board, 0)
+    {
+    }
+
+    /// <param name="maxExpandedStates">Stop and report no hint after this many expanded states; 0 or less means no limit.</param>
+    public Hint(Board board, int maxExpandedStates)
     {
         this.board = board;
-        this.pawns = board.Pawns.Select(m => m.Position).ToArray();
-        this.blocks = board.Blocks.Select(m => m.Position).ToArray();
         this.width = board.Width;
         this.height = board.Height;
+        this.maxExpandedStates = maxExpandedStates;
+
+        pawns = new Vector2Int[board.Pawns.Length];
+        for (int i = 0; i < pawns.Length; i++)
+        {
+            pawns[i] = board.Pawns[i].Position;
+        }
+
+        blocks = new Vector2Int[board.Blocks.Length];
+        for (int i = 0; i < blocks.Length; i++)
+        {
+            blocks[i] = board.Blocks[i].Position;
+        }
+
+        cells = new int[width * height];
+        positionsByPawn = new Vector2Int[pawns.Length];
+        pawnPresent = new bool[pawns.Length];
+    }
+
+    /// <summary>
+    /// First move of a route to the solution: the regular search first; if that hits its limit, the faster
+    /// weighted searches. Returns Direction2D.None when no route is found. Pure C#: safe to run off the main thread.
+    /// </summary>
+    public Vector2Int GetHint()
+    {
+        Vector2Int direction = GetAStarHint(out bool limitReached);
+        if (!limitReached || maxExpandedStates <= 0)
+        {
+            return direction;
+        }
+
+        for (int i = 0; i < FallbackWeights.Length; i++)
+        {
+            direction = GetWeightedHint(FallbackWeights[i], maxExpandedStates * 2);
+            if (direction != Direction2D.None)
+            {
+                return direction;
+            }
+        }
+
+        return Direction2D.None;
     }
 
     public Vector2Int GetAStarHint()
     {
-        Vector2Int[] directions = new Vector2Int[]
-        {
-            Direction2D.Up, Direction2D.Down, Direction2D.Left, Direction2D.Right
-        };
+        return GetAStarHint(out _);
+    }
+
+    private Vector2Int GetAStarHint(out bool limitReached)
+    {
+        limitReached = false;
 
         var start = new State(0, Heuristic(pawns), pawns, Direction2D.None, null);
-        var openSet = new SortedSet<State>(Comparer<State>.Create((a, b) =>
-        {
-            int cmp = a.EstimatedTotalCost.CompareTo(b.EstimatedTotalCost);
-            return cmp != 0 ? cmp : a.GetHashCode().CompareTo(b.GetHashCode());
-        }));
-
+        var openSet = new SortedSet<State>(OpenSetComparer);
         var visited = new HashSet<State>();
+        int expanded = 0;
+        long sequence = 0;
 
+        start.Sequence = sequence++;
         openSet.Add(start);
 
         while (openSet.Count > 0)
         {
             var current = openSet.Min;
             openSet.Remove(current);
+
+            // The same position can be queued more than once; only the first (cheapest) copy is explored.
+            if (visited.Contains(current))
+            {
+                continue;
+            }
 
             if (IsGoal(current))
             {
@@ -49,9 +138,17 @@ public class Hint
 
             visited.Add(current);
 
-            foreach (var direction in directions)
+            expanded++;
+            if (maxExpandedStates > 0 && expanded > maxExpandedStates)
             {
-                var nextBlocks = SimulateMove(blocks, current.Pawns, direction);
+                limitReached = true;
+                return Direction2D.None; // Search too large for the regular search.
+            }
+
+            for (int d = 0; d < Directions.Length; d++)
+            {
+                Vector2Int direction = Directions[d];
+                var nextBlocks = SimulateMove(current.Pawns, direction);
                 var next = new State(current.CostSoFar + 1, current.CostSoFar + 1 + Heuristic(nextBlocks), nextBlocks, direction, current);
 
                 if (visited.Contains(next))
@@ -59,11 +156,65 @@ public class Hint
                     continue;
                 }
 
+                next.Sequence = sequence++;
                 openSet.Add(next);
             }
         }
 
         return Direction2D.None; // No solution found
+    }
+
+    private Vector2Int GetWeightedHint(int weight, int maxStates)
+    {
+        var start = new State(0, weight * Heuristic(pawns), pawns, Direction2D.None, null);
+        var openSet = new SortedSet<State>(FallbackComparer);
+        var visited = new HashSet<State>();
+        int expanded = 0;
+        long sequence = 0;
+
+        start.Sequence = sequence++;
+        openSet.Add(start);
+
+        while (openSet.Count > 0)
+        {
+            var current = openSet.Min;
+            openSet.Remove(current);
+
+            if (visited.Contains(current))
+            {
+                continue;
+            }
+
+            if (IsGoal(current))
+            {
+                return ReconstructFirstMove(current);
+            }
+
+            visited.Add(current);
+
+            expanded++;
+            if (expanded > maxStates)
+            {
+                return Direction2D.None;
+            }
+
+            for (int d = 0; d < Directions.Length; d++)
+            {
+                Vector2Int direction = Directions[d];
+                var nextBlocks = SimulateMove(current.Pawns, direction);
+                var next = new State(current.CostSoFar + 1, current.CostSoFar + 1 + weight * Heuristic(nextBlocks), nextBlocks, direction, current);
+
+                if (visited.Contains(next))
+                {
+                    continue;
+                }
+
+                next.Sequence = sequence++;
+                openSet.Add(next);
+            }
+        }
+
+        return Direction2D.None;
     }
 
     private bool IsGoal(State state)
@@ -107,28 +258,27 @@ public class Hint
         return Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y);
     }
 
-    private Vector2Int[] SimulateMove(Vector2Int[] staticBlocks, Vector2Int[] movablePawns, Vector2Int direction)
+    // Same rules and sweep order as before, on a reused int grid instead of a new Vector3Int grid + LINQ:
+    // each pawn moves at most one cell, statics and pawns block, and a pawn placed under a static is dropped.
+    private Vector2Int[] SimulateMove(Vector2Int[] movablePawns, Vector2Int direction)
     {
-        Vector3Int emptyVector = new Vector3Int(-1, -1, -1);
-        Vector3Int[,] grid = new Vector3Int[width, height];
-
-        for (int x = 0; x < width; x++)
+        for (int i = 0; i < cells.Length; i++)
         {
-            for (int y = 0; y < height; y++)
-            {
-                grid[x, y] = emptyVector;
-            }
+            cells[i] = EmptyCell;
         }
 
         for (int i = 0; i < movablePawns.Length; i++)
         {
-            grid[movablePawns[i].x, movablePawns[i].y] = new Vector3Int(movablePawns[i].x, movablePawns[i].y, i + 1);
+            cells[movablePawns[i].x * height + movablePawns[i].y] = i + 1;
         }
 
-        for (int i = 0; i < staticBlocks.Length; i++)
+        for (int i = 0; i < blocks.Length; i++)
         {
-            grid[staticBlocks[i].x, staticBlocks[i].y] = new Vector3Int(staticBlocks[i].x, staticBlocks[i].y, 0);
+            cells[blocks[i].x * height + blocks[i].y] = StaticCell;
         }
+
+        int dx = direction.x;
+        int dy = direction.y;
 
         if (Direction2D.Left == direction)
         {
@@ -136,7 +286,7 @@ public class Hint
             {
                 for (int y = 0; y < height; y++)
                 {
-                    Move(grid, x, y, direction, emptyVector);
+                    Move(x, y, dx, dy);
                 }
             }
         }
@@ -146,7 +296,7 @@ public class Hint
             {
                 for (int y = 0; y < height; y++)
                 {
-                    Move(grid, x, y, direction, emptyVector);
+                    Move(x, y, dx, dy);
                 }
             }
         }
@@ -156,7 +306,7 @@ public class Hint
             {
                 for (int y = height - 2; y >= 0; y--)
                 {
-                    Move(grid, x, y, direction, emptyVector);
+                    Move(x, y, dx, dy);
                 }
             }
         }
@@ -166,49 +316,65 @@ public class Hint
             {
                 for (int y = 1; y < height; y++)
                 {
-                    Move(grid, x, y, direction, emptyVector);
+                    Move(x, y, dx, dy);
                 }
             }
         }
 
-        var result = grid.Cast<Vector3Int>()
-                         .Where(m => m.z > 0)
-                         .OrderBy(m => m.z)
-                         .Select(m => new Vector2Int(m.x, m.y))
-                         .ToArray();
+        if (positionsByPawn.Length < movablePawns.Length)
+        {
+            positionsByPawn = new Vector2Int[movablePawns.Length];
+            pawnPresent = new bool[movablePawns.Length];
+        }
+
+        for (int i = 0; i < movablePawns.Length; i++)
+        {
+            pawnPresent[i] = false;
+        }
+
+        int count = 0;
+        for (int x = 0; x < width; x++)
+        {
+            for (int y = 0; y < height; y++)
+            {
+                int z = cells[x * height + y];
+                if (z > 0)
+                {
+                    positionsByPawn[z - 1] = new Vector2Int(x, y);
+                    pawnPresent[z - 1] = true;
+                    count++;
+                }
+            }
+        }
+
+        // Ordered by pawn index, like the previous OrderBy(z).
+        var result = new Vector2Int[count];
+        int next = 0;
+        for (int i = 0; i < movablePawns.Length; i++)
+        {
+            if (pawnPresent[i])
+            {
+                result[next++] = positionsByPawn[i];
+            }
+        }
+
         return result;
     }
 
-    private void Move(Vector3Int[,] grid, int x, int y, Vector2Int direction, Vector3Int emptyVector)
+    private void Move(int x, int y, int dx, int dy)
     {
-        Vector3Int block = grid[x, y];
+        int z = cells[x * height + y];
 
-        if (block.z > 0)
+        if (z > 0)
         {
-            Vector2Int position = new Vector2Int(block.x, block.y);
-            Vector2Int nextPosition = position + direction;
+            int nx = x + dx;
+            int ny = y + dy;
 
-            if (IsValid(grid, nextPosition))
+            if (nx >= 0 && nx < width && ny >= 0 && ny < height && cells[nx * height + ny] < 0)
             {
-                grid[position.x, position.y] = emptyVector;
-                grid[nextPosition.x, nextPosition.y] = new Vector3Int(nextPosition.x, nextPosition.y, block.z);
+                cells[x * height + y] = EmptyCell;
+                cells[nx * height + ny] = z;
             }
         }
     }
-
-    private bool IsValid(Vector3Int[,] grid, Vector2Int position)
-    {
-        if (position.x < 0 || position.x >= width || position.y < 0 || position.y >= height)
-        {
-            return false;
-        }
-
-        if (grid[position.x, position.y].z >= 0)
-        {
-            return false;
-        }
-
-        return true;
-    }
 }
-

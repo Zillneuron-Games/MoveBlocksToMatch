@@ -24,8 +24,6 @@ public class MainMenuView : ACompleteView
         base.OnInitialize();
 
         canvas = GetComponentInParent<Canvas>(true);
-
-        SoundManager.Instance.SwitchMusic(SoundManager.Instance.MusicOn);
     }
 
     protected override void OnLaunch()

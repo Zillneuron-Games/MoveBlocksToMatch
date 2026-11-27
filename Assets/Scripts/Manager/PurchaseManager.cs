@@ -8,6 +8,7 @@ using Zillneuron.InAppPurchase;
 public class PurchaseManager : MonoBehaviour, IPurchaser
 {
     private int currentProductsCount;
+    private bool adOpened;
     private bool storePurchasePending;
 
     public int FromAdsProductsCount
@@ -30,7 +31,7 @@ public class PurchaseManager : MonoBehaviour, IPurchaser
 
     private void RestorePurchasesHandler(ERestorePurchaseResult result)
     {
-        Debug.LogError($"Restore Purchases Result: {result}");
+        Debug.Log($"Restore Purchases Result: {result}");
     }
 
     public void BuyFromStore(string productId)
@@ -109,20 +110,53 @@ public class PurchaseManager : MonoBehaviour, IPurchaser
         return null;
     }
 
-    public void GetFromAds(int count) 
+    public void GetFromAds(int count)
     {
         currentProductsCount = count;
+        adOpened = false;
 
+        // Remove first so repeated taps never stack handlers.
+        AdsService.Instance.RemoveInterstitialNewEventRisedHandler(GetFromAdsHandler);
         AdsService.Instance.AddInterstitialNewEventRisedHandler(GetFromAdsHandler);
         AdsService.Instance.ShowInterstitial();
     }
 
     private void GetFromAdsHandler(EAdResult result, string message)
     {
-        Debug.LogError($"Get From Ads Result: {result}, Message: {message}, Count: {currentProductsCount}");
+        switch (result)
+        {
+            case EAdResult.Opened:
+                adOpened = true;
+                return;
+
+            case EAdResult.Closed:
+                // The player watched the ad: grant the hints once.
+                if (adOpened && currentProductsCount > 0)
+                {
+                    AccountService account = AccountService.Instance;
+                    if (account != null && account.IsReady)
+                    {
+                        account.AddHints(currentProductsCount);
+                    }
+                    else
+                    {
+                        Debug.LogWarning("Ad finished but the account is not ready; no hints granted.");
+                    }
+                }
+                break;
+
+            case EAdResult.Failed:
+            case EAdResult.Rejected:
+                Debug.Log($"Get From Ads: no ad shown ({result}: {message}).");
+                break;
+
+            default:
+                // Loaded, Clicked, ImpressionRecorded, AdPaid: keep waiting for Closed.
+                return;
+        }
 
         currentProductsCount = 0;
-
+        adOpened = false;
         AdsService.Instance.RemoveInterstitialNewEventRisedHandler(GetFromAdsHandler);
     }
 }

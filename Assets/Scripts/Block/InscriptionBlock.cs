@@ -32,6 +32,5 @@ public class InscriptionBlock : ABlock
 
     private void SetActive(bool value)
     {
-        Debug.LogError($"Inscription Block -> SetActive : {value}");
     }
 }

@@ -17,7 +17,6 @@ public abstract class AGame
 
     protected int id;
     protected int stepsCounter;
-    protected int coinsCounter;
 
     protected int stepsMinimum;
     protected int playedNumber;
@@ -40,6 +39,9 @@ public abstract class AGame
     protected LevelDataDynamic gameDataDynamic;
 
     private readonly BlockMotionGroup blockMotion = new BlockMotionGroup();
+
+    // Reused on every frame of a slide instead of allocating a new list each frame.
+    private readonly List<ABlock> slidingBlocks = new List<ABlock>();
     private float cellSize;
 
     #endregion Variables
@@ -54,11 +56,6 @@ public abstract class AGame
     public int StepsCount
     {
         get { return stepsCounter; }
-    }
-
-    public int CoinsCount
-    {
-        get { return coinsCounter; }
     }
 
     public int BestStepsCount
@@ -89,7 +86,6 @@ public abstract class AGame
         this.gameBoardGrid = gameBoardGrid;
         this.id = id;
         this.stepsCounter = 0;
-        this.coinsCounter = 0;
 
         this.stepsMinimum = stepsMinimum;
         this.playedNumber = playedNumber;
@@ -119,11 +115,200 @@ public abstract class AGame
     {
         switch (direction)
         {
-            case EDirection.Up: MoveUP(); break;
-            case EDirection.Down: MoveDOWN(); break;
-            case EDirection.Left: MoveLEFT(); break;
-            case EDirection.Right: MoveRIGHT(); break;
-            case EDirection.None: MoveBACK(); break;
+            case EDirection.Up: MoveTowards(ETileNeighborSide.Top, EDirection.Up); break;
+            case EDirection.Down: MoveTowards(ETileNeighborSide.Bottom, EDirection.Down); break;
+            case EDirection.Left: MoveTowards(ETileNeighborSide.Left, EDirection.Left); break;
+            case EDirection.Right: MoveTowards(ETileNeighborSide.Right, EDirection.Right); break;
+            case EDirection.None: MoveBack(); break;
+        }
+    }
+
+    /// <summary>
+    /// Moves every movable block one tile towards <paramref name="side"/> where that tile is free.
+    /// Repeated passes let a block move into a tile another block has just left; each block moves at most once.
+    /// </summary>
+    private void MoveTowards(ETileNeighborSide side, EDirection direction)
+    {
+        bool isNewStepDone = false;
+
+        List<ABlock> allMovableBlocks = new List<ABlock>();
+        AddMovableBlocks(allMovableBlocks);
+
+        for (int i = 0; i < allMovableBlocks.Count; i++)
+        {
+            foreach (ABlock block in allMovableBlocks)
+            {
+                if (!block.IsInTransit)
+                {
+                    if (block.CurrentTile.GetReferencePoint(side) != null && block.CurrentTile.GetReferencePoint(side).State == ETileState.Empty)
+                    {
+                        block.CurrentTile.GetReferencePoint(side).SetFull();
+                        block.CurrentTile.SetEmpty();
+                        block.ChangePoint(block.CurrentTile.GetReferencePoint(side));
+                        block.TransitTransform();
+
+                        if (!isNewStepDone)
+                        {
+                            isNewStepDone = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (isNewStepDone)
+        {
+            isNewStepDone = false;
+
+            stepsCounter++;
+
+            if (backStepsCounter < backStepsMaximum)
+            {
+                backStepsCounter++;
+            }
+
+            SortedDictionary<int, Vector2Int> allBlocksPositions = new SortedDictionary<int, Vector2Int>();
+
+            foreach (ABlock block in allMovableBlocks)
+            {
+                block.FinalTransform();
+
+                allBlocksPositions.Add(block.Id, block.CurrentTile.Position);
+            }
+
+            GameplayStep nextStep = new GameplayStep(allMoves.Count, direction, allBlocksPositions);
+
+            allMoves.Push(nextStep);
+
+            SoundManager.Instance.PlayMoveSound();
+            ThrowFinalTransformEvent();
+        }
+    }
+
+    private void MoveBack()
+    {
+        if (backStepsCounter == 0)
+        {
+            return;
+        }
+
+        backStepsCounter--;
+
+        if (allMoves.Count > 1)
+        {
+            allMoves.Pop();
+
+            GameplayStep prevStep = allMoves.Peek();
+
+            stepsCounter--;
+
+            List<ABlock> allMovableBlocks = new List<ABlock>();
+            AddMovableBlocks(allMovableBlocks);
+
+            foreach (ABlock block in allMovableBlocks)
+            {
+                block.CurrentTile.SetEmpty();
+
+                Vector2 blockPosition = prevStep.GetPositionById(block.Id);
+                Tile tile = gameBoardGrid[(int)blockPosition.x, (int)blockPosition.y];
+
+                block.ChangePoint(tile);
+                block.CurrentTile.SetFull();
+            }
+        }
+
+        SoundManager.Instance.PlayMoveSound();
+        ThrowFinalTransformEvent();
+    }
+
+    public void PutBlockObjects()
+    {
+        List<ABlock> allBlocks = new List<ABlock>();
+        AddAllBlocks(allBlocks);
+
+        foreach (ABlock block in allBlocks)
+        {
+            block.AnchoredPosition = block.CurrentTile.AnchoredPosition;
+            block.Show();
+        }
+    }
+
+    public void RemoveBlockObjects()
+    {
+        List<ABlock> allBlocks = new List<ABlock>();
+        AddAllBlocks(allBlocks);
+
+        foreach (ABlock block in allBlocks)
+        {
+            block.Hide();
+        }
+    }
+
+    public void MoveBlockObjects(float deltaTime)
+    {
+        List<ABlock> allBlocks = slidingBlocks;
+        allBlocks.Clear();
+        AddMovableBlocks(allBlocks);
+
+        // Paper-like slide; the move counts as finished only when the last block has landed exactly on its cell.
+        if (!AnimateBlocks(allBlocks, deltaTime))
+        {
+            return;
+        }
+
+        ThrowTransitOverEvent();
+
+        if (AreInscriptionsOnTargets())
+        {
+            SoundManager.Instance.StopMoveSound();
+
+            StartStoneMatchEffects();
+            ThrowStonesMatchEvent();
+
+            return;
+        }
+
+        if (stepsCounter > SettingsManager.Instance.Settings.MaximumSteps)
+        {
+            ThrowErrorEvent(EErrorType.StepsCount);
+        }
+
+        CheckLevelSpecificErrors();
+    }
+
+    /// <summary>Colored blocks, then grey (mobile) blocks: the order moves are resolved in.</summary>
+    private void AddMovableBlocks(List<ABlock> blocks)
+    {
+        AddInscriptionBlocks(blocks);
+
+        if (mobileBlocks != null && mobileBlocks.Count > 0)
+        {
+            foreach (MobileBlock block in mobileBlocks)
+            {
+                blocks.Add(block);
+            }
+        }
+    }
+
+    private void AddAllBlocks(List<ABlock> blocks)
+    {
+        AddInscriptionBlocks(blocks);
+        AddTargetBlocks(blocks);
+
+        if (mobileBlocks != null && mobileBlocks.Count > 0)
+        {
+            foreach (MobileBlock block in mobileBlocks)
+            {
+                blocks.Add(block);
+            }
+        }
+
+        if (staticBlocks != null && staticBlocks.Count > 0)
+        {
+            foreach (StaticBlock block in staticBlocks)
+            {
+                blocks.Add(block);
+            }
         }
     }
 
@@ -140,7 +325,6 @@ public abstract class AGame
     protected void ThrowStonesMatchEvent()
     {
         gameDataDynamic.UpdateBestStep(stepsCounter);
-        CalculateCoins();
 
         EventHandler<EventArgs> tempBlockMatchEvent = eventBlocksMatch;
 
@@ -173,40 +357,18 @@ public abstract class AGame
 
     }
 
-    protected void CalculateCoins()
+    /// <summary>Adds the colored (inscription) blocks, red first.</summary>
+    protected abstract void AddInscriptionBlocks(List<ABlock> blocks);
+
+    /// <summary>Adds the target blocks in the same color order as the inscriptions.</summary>
+    protected abstract void AddTargetBlocks(List<ABlock> blocks);
+
+    protected abstract bool AreInscriptionsOnTargets();
+
+    /// <summary>Extra end-of-move checks for particular levels; none by default.</summary>
+    protected virtual void CheckLevelSpecificErrors()
     {
-        float levelNumber = id;
-        float gameMinimalSteps = stepsMinimum;
-        float playerSteps = StepsCount;
-
-        if (stepsMinimum > StepsCount)
-        {
-            //BugReport.Instance.MinimumSteps(id, stepsMinimum, StepsCount);
-
-            gameMinimalSteps = StepsCount;
-            playerSteps = stepsMinimum;
-        }
-
-        float mainFactorFloat = levelNumber + 3 * gameMinimalSteps - playerSteps;
-
-        coinsCounter = mainFactorFloat > (levelNumber / 2.0f) ? (int)mainFactorFloat : (int)(levelNumber / 2.0f);
     }
-
-    protected abstract void MoveUP();
-
-    protected abstract void MoveDOWN();
-
-    protected abstract void MoveLEFT();
-
-    protected abstract void MoveRIGHT();
-
-    protected abstract void MoveBACK();
-
-    public abstract void PutBlockObjects();
-
-    public abstract void RemoveBlockObjects();
-
-    public abstract void MoveBlockObjects(float deltaTime);
 
     public abstract Board GetBoardState();
 

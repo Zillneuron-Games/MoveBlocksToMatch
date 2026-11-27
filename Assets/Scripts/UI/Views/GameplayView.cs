@@ -41,6 +41,9 @@ public class GameplayView : ACompleteView
     [SerializeField]
     private Image[] directionImages;
 
+    // How Escape/Back closes the dialog currently open over this view (null = Escape does nothing there).
+    private System.Action closeOpenDialog;
+
     protected override void OnInitialize()
     {
         base.OnInitialize();
@@ -83,6 +86,9 @@ public class GameplayView : ACompleteView
 
         gameplayManager.StartGame();
 
+        InputManager.Instance.eventEscapeWhileDisabled -= HandleEscapeWhileDialogOpen;
+        InputManager.Instance.eventEscapeWhileDisabled += HandleEscapeWhileDialogOpen;
+
         AccountService.Instance.OnInventoryChanged -= HandleInventoryChanged;
         AccountService.Instance.OnInventoryChanged += HandleInventoryChanged;
 
@@ -102,7 +108,9 @@ public class GameplayView : ACompleteView
         gameplayManager.onWinGame -= WinGame;
         gameplayManager.onEndGame -= EndGame;
         gameplayManager.onQuitGame -= QuitGame;
+        InputManager.Instance.eventEscapeWhileDisabled -= HandleEscapeWhileDialogOpen;
         AccountService.Instance.OnInventoryChanged -= HandleInventoryChanged;
+        closeOpenDialog = null;
 
         canvas.enabled = false;
     }
@@ -118,7 +126,15 @@ public class GameplayView : ACompleteView
     {
         base.OnResume();
 
+        closeOpenDialog = null;
         InputManager.Instance.Enable();
+    }
+
+    private void HandleEscapeWhileDialogOpen()
+    {
+        System.Action close = closeOpenDialog;
+        closeOpenDialog = null;
+        close?.Invoke();
     }
 
     private void UpdateHints()
@@ -178,6 +194,7 @@ public class GameplayView : ACompleteView
             () => { ViewContext.Instance.HideDialog<MenuDialog>(); CloseDialog(); });
 
         ViewContext.Instance.OpenDialog<MenuDialog>(parameters);
+        closeOpenDialog = () => { ViewContext.Instance.HideDialog<MenuDialog>(); CloseDialog(); };
     }
 
     private void ShowSettings()
@@ -186,6 +203,7 @@ public class GameplayView : ACompleteView
             () => { ViewContext.Instance.HideDialog<SettingsDialog>(); CloseDialog(); });
 
         ViewContext.Instance.OpenDialog<SettingsDialog>(parameters);
+        closeOpenDialog = () => { ViewContext.Instance.HideDialog<SettingsDialog>(); CloseDialog(); };
     }
 
     private void ShowError(EErrorType errorType)
@@ -292,6 +310,7 @@ public class GameplayView : ACompleteView
         {
             ADialogParameters parameters = ShopDialog.CreateDialogParameters(purchaseManager);
             ViewContext.Instance.OpenDialog<ShopDialog>(parameters);
+            closeOpenDialog = () => ViewContext.Instance.HideDialog<ShopDialog>();
             return;
         }
 
