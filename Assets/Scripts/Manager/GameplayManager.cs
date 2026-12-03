@@ -10,6 +10,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
 {
     #region Events
 
+    public event Action onStartingLevel;
     public event Action<int, int> onStartGame;
     public event Action<int> onStepsUpdate;
     public event Action<EDirection> onShowHint;
@@ -30,8 +31,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
 
     // Changes on every move, undo and new game; a hint computed for an older board is discarded.
     private int boardVersion;
-    private bool hintSearchRunning;
-    private EDirection lastHint;
+    private Task<Vector2Int> hintSearch;
     private EErrorType lastError;
 
     #region Inspector
@@ -69,7 +69,6 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
         InputManager.Instance.eventInput -= HandleInputEvent;
         InputManager.Instance.eventInput += HandleInputEvent;
 
-        hintUsed = true;
         levelsCount = SettingsManager.Instance.Settings.LevelsCount;
         ViewContext.Instance.Construct();
     }
@@ -97,6 +96,12 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
     public void SetNextLevel(int levelId)
     {
         nextLevelId = levelId;
+    }
+
+    public void CancelHintSearch()
+    {
+        // A search already running on a worker can finish, but only the current request can publish a hint.
+        hintSearch = null;
     }
 
     private IEnumerator LoadScene()
@@ -133,6 +138,9 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
         // must not let it fire on the new level (it would switch the new level to End).
         CancelInvoke(nameof(EndGame));
         boardVersion++;
+        CancelHintSearch();
+        hintUsed = true;
+        onStartingLevel?.Invoke();
 
         if (currentGame != null)
         {
@@ -339,6 +347,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
                 if (gameplayState == EGameplayState.Gameplay)
                 {
                     currentGame.MoveBlocks(EDirection.Left);
+                    args.Handled = true;
                 }
                 break;
 
@@ -346,6 +355,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
                 if (gameplayState == EGameplayState.Gameplay)
                 {
                     currentGame.MoveBlocks(EDirection.Right);
+                    args.Handled = true;
                 }
                 break;
 
@@ -353,6 +363,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
                 if (gameplayState == EGameplayState.Gameplay)
                 {
                     currentGame.MoveBlocks(EDirection.Down);
+                    args.Handled = true;
                 }
                 break;
 
@@ -360,6 +371,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
                 if (gameplayState == EGameplayState.Gameplay)
                 {
                     currentGame.MoveBlocks(EDirection.Up);
+                    args.Handled = true;
                 }
                 break;
 
@@ -438,6 +450,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
 
     private void HandleBlocksMatch(object sender, EventArgs args)
     {
+        CancelHintSearch();
         OnWinGame();
 
         ChangeGameplayState(EGameplayState.Win);
@@ -458,7 +471,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
     private async void HandleHintButtonClick()
     {
         AccountService account = AccountService.Instance;
-        if (!hintUsed || hintSearchRunning || gameplayState != EGameplayState.Gameplay || !account.IsReady || account.Hints == 0 || onShowHint == null || currentGame == null)
+        if (!hintUsed || hintSearch != null || gameplayState != EGameplayState.Gameplay || !account.IsReady || account.Hints == 0 || onShowHint == null || currentGame == null)
         {
             return;
         }
@@ -469,11 +482,17 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
         Board board = game.GetBoardState();
         int maxStates = SettingsManager.Instance.Settings.HintMaxSearchStates;
 
+        Task<Vector2Int> search = Task.Run(() => new Hint(board, maxStates).GetHint());
+        hintSearch = search;
         EDirection direction;
-        hintSearchRunning = true;
         try
         {
-            Vector2Int found = await Task.Run(() => new Hint(board, maxStates).GetHint());
+            Vector2Int found = await search;
+            if (hintSearch != search)
+            {
+                return;
+            }
+
             direction = ToEDirection(found);
         }
         catch (Exception exception)
@@ -483,7 +502,10 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
         }
         finally
         {
-            hintSearchRunning = false;
+            if (hintSearch == search)
+            {
+                hintSearch = null;
+            }
         }
 
         // Back on the main thread: drop the result if the board changed or the game left play meanwhile.
@@ -498,8 +520,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
         }
 
         hintUsed = false;
-        lastHint = direction;
-        OnShowHint();
+        OnShowHint(direction);
     }
 
     private void HandleMenuButtonClick()
@@ -510,6 +531,12 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
 
     private void HandleNextButtonClick()
     {
+        // On the last level there is no next one (the setter would ignore it and this would replay the level).
+        if (!gameStartData.HasNextLevel)
+        {
+            return;
+        }
+
         gameStartData.NextToLoadGame = gameStartData.NextToLoadGame + 1;
         CreateGame(gameStartData.NextToLoadGame);
     }
@@ -560,13 +587,13 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
         }
     }
 
-    private void OnShowHint()
+    private void OnShowHint(EDirection direction)
     {
         Action<EDirection> temp = onShowHint;
 
         if (temp != null)
         {
-            temp(lastHint);
+            temp(direction);
         }
     }
 
@@ -607,7 +634,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
 
         if (temp != null)
         {
-            temp(currentGame.StepsCount, currentGame.BestStepsCount, currentGame.MinimumStepsCount, gameStartData.NextToLoadGame <= levelsCount);
+            temp(currentGame.StepsCount, currentGame.BestStepsCount, currentGame.MinimumStepsCount, gameStartData.HasNextLevel);
         }
     }
 

@@ -10,9 +10,32 @@ public class LocalizationManager : MonoSingleton<LocalizationManager>
 {
     private const string TranslationFilePathTemplate = "Translations/{0}.json";
     private Dictionary<string, string> translations;
+    private ELanguageCode? loadedLanguage;
+    private ELanguageCode requestedLanguage;
+    private Task loadingTask;
 
     public ELanguageCode LanguageCode { get {  return AccountService.Instance.LanguageCode; }  }
-    public async Task Initialize(ELanguageCode languageCode)
+
+    /// <summary>True when the phrases of <paramref name="languageCode"/> are the ones GetPhrase returns.</summary>
+    public bool IsLoaded(ELanguageCode languageCode)
+    {
+        return translations != null && loadedLanguage == languageCode;
+    }
+
+    /// <summary>Loads a language. A request for the language already loading reuses that load.</summary>
+    public Task Initialize(ELanguageCode languageCode)
+    {
+        if (loadingTask != null && !loadingTask.IsCompleted && requestedLanguage == languageCode)
+        {
+            return loadingTask;
+        }
+
+        requestedLanguage = languageCode;
+        loadingTask = LoadAsync(languageCode);
+        return loadingTask;
+    }
+
+    private async Task LoadAsync(ELanguageCode languageCode)
     {
         var loadedTranslations = new Dictionary<string, string>();
         string path = Path.Combine(Application.streamingAssetsPath, string.Format(TranslationFilePathTemplate, languageCode));
@@ -35,11 +58,23 @@ public class LocalizationManager : MonoSingleton<LocalizationManager>
             loadedTranslations.Add(translationData.Phrases[i].Key, translationData.Phrases[i].Value);
         }
 
-        translations = loadedTranslations;
+        // An older request that finishes late must not replace the language asked for since.
+        if (languageCode == requestedLanguage)
+        {
+            translations = loadedTranslations;
+            loadedLanguage = languageCode;
+        }
     }
 
     public string GetPhrase(string phraseKey)
     {
-        return translations[phraseKey];
+        if (translations != null && translations.TryGetValue(phraseKey, out string phrase))
+        {
+            return phrase;
+        }
+
+        // A phrase missing from one language file must not break the whole screen; show the key instead.
+        Debug.LogWarning("Missing translation phrase: " + phraseKey);
+        return phraseKey;
     }
 }

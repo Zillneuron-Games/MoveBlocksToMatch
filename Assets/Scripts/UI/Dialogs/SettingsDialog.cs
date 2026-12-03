@@ -235,15 +235,25 @@ public class SettingsDialog : ADialog
     {
         languageButton.interactable = false;
 
-        AccountService.Instance.SetLanguage(languageCode.Next());
-        languageCode = AccountService.Instance.LanguageCode;
+        try
+        {
+            AccountService.Instance.SetLanguage(languageCode.Next());
+            languageCode = AccountService.Instance.LanguageCode;
 
-        languageFlagImage.sprite = languageFlags[(int)languageCode];
+            languageFlagImage.sprite = languageFlags[(int)languageCode];
 
-        await LocalizationManager.Instance.Initialize(languageCode);
+            await LocalizationManager.Instance.Initialize(languageCode);
 
-        languageButton.interactable = true;
-
-        UpdateViewElements();
+            UpdateViewElements();
+        }
+        catch (Exception error)
+        {
+            // async void: without this the failure is unobserved and the button stays disabled for good.
+            Debug.LogException(error);
+        }
+        finally
+        {
+            languageButton.interactable = true;
+        }
     }
 }

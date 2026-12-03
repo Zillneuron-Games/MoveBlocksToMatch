@@ -58,6 +58,24 @@ namespace Zillneuron.Blockmates.Services.SignIn
             return b.HintsChangedAtUtcTicks > a.HintsChangedAtUtcTicks || (b.HintsChangedAtUtcTicks == a.HintsChangedAtUtcTicks && b.HintsCount > a.HintsCount) ? b : a;
         }
 
+        /// <summary>
+        /// Best-effort reading of a record that failed <see cref="Normalize"/>. A negative balance cannot be trusted and
+        /// becomes the starting balance with timestamp 0, so a valid balance from another record wins any merge.
+        /// </summary>
+        public static InventoryData Repair(InventoryData source)
+        {
+            if (source == null || source.HintsCount < 0)
+            {
+                return CreateInitial();
+            }
+
+            return new InventoryData()
+            {
+                HintsCount = source.HintsCount,
+                HintsChangedAtUtcTicks = Math.Max(0, source.HintsChangedAtUtcTicks)
+            };
+        }
+
         public static long NextTimestamp(long previousTicks)
         {
             return Math.Max(DateTime.UtcNow.Ticks, checked(previousTicks + 1));

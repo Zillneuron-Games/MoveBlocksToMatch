@@ -39,10 +39,17 @@ public class GameplayView : ACompleteView
     private Sprite noHintIndicatorBackground;
 
     [SerializeField]
-    private Image[] directionImages;
+    private Image[] directionImages = System.Array.Empty<Image>();
 
     // How Escape/Back closes the dialog currently open over this view (null = Escape does nothing there).
     private System.Action closeOpenDialog;
+
+    protected override void OnConstruct()
+    {
+        base.OnConstruct();
+
+        ResetHintVisualization();
+    }
 
     protected override void OnInitialize()
     {
@@ -56,6 +63,9 @@ public class GameplayView : ACompleteView
         base.OnLaunch();
 
         canvas.enabled = true;
+
+        gameplayManager.onStartingLevel -= ClearHintVisualization;
+        gameplayManager.onStartingLevel += ClearHintVisualization;
 
         gameplayManager.onStartGame -= StartGame;
         gameplayManager.onStartGame += StartGame;
@@ -99,6 +109,8 @@ public class GameplayView : ACompleteView
     {
         base.OnFinish();
 
+        ResetHintVisualization();
+        gameplayManager.onStartingLevel -= ClearHintVisualization;
         gameplayManager.onStartGame -= StartGame;
         gameplayManager.onStepsUpdate -= UpdateSteps;
         gameplayManager.onShowHint -= ShowHint;
@@ -113,6 +125,11 @@ public class GameplayView : ACompleteView
         closeOpenDialog = null;
 
         canvas.enabled = false;
+    }
+
+    private void OnDisable()
+    {
+        ResetHintVisualization();
     }
 
     protected override void OnPause()
@@ -159,22 +176,38 @@ public class GameplayView : ACompleteView
 
     private void UpdateSteps(int steps)
     {
-        for (int i = 0; i < directionImages.Length; i++)
-        {
-            directionImages[i].gameObject.SetActive(false);
-        }
-
+        ClearHintVisualization();
         stepsText.text = steps.ToString();
     }
 
     private void ShowHint(EDirection direction)
     {
-        for (int i = 0; i < directionImages.Length; i++)
+        ClearHintVisualization();
+        if (isActiveAndEnabled)
         {
-            directionImages[i].gameObject.SetActive(false);
+            directionImages[(int)direction].gameObject.SetActive(true);
+        }
+    }
+
+    private void ResetHintVisualization()
+    {
+        if (gameplayManager != null)
+        {
+            gameplayManager.CancelHintSearch();
         }
 
-        directionImages[(int)direction].gameObject.SetActive(true);
+        ClearHintVisualization();
+    }
+
+    private void ClearHintVisualization()
+    {
+        foreach (Image directionImage in directionImages)
+        {
+            if (directionImage != null)
+            {
+                directionImage.gameObject.SetActive(false);
+            }
+        }
     }
 
     private void ShowMenu(int minimalSteps, int bestSteps)
@@ -208,7 +241,7 @@ public class GameplayView : ACompleteView
 
     private void ShowError(EErrorType errorType)
     {
-        string messageText = messageText = LocalizationManager.Instance.GetPhrase(PhraseCollection.ErrorDefault); 
+        string messageText = LocalizationManager.Instance.GetPhrase(PhraseCollection.ErrorDefault); 
         
         switch (errorType)
         {
@@ -228,6 +261,8 @@ public class GameplayView : ACompleteView
 
     private void WinGame(int steps, int bestSteps, int minimalSteps, bool isNextLevelAvailable)
     {
+        ClearHintVisualization();
+
         string stepsText = $"{LocalizationManager.Instance.GetPhrase(PhraseCollection.Steps)} : {steps}";
         string minimalStepsText = $"{LocalizationManager.Instance.GetPhrase(PhraseCollection.MinimalSteps)} : {minimalSteps}";
         string bestStepsText = $"{LocalizationManager.Instance.GetPhrase(PhraseCollection.BestSteps)} : {bestSteps}";
@@ -237,8 +272,8 @@ public class GameplayView : ACompleteView
 
         ADialogParameters parameters = ResultDialog.CreateDialogParameters(
             steps,
-            minimalSteps,
             bestSteps,
+            minimalSteps,
             isNextLevelAvailable,
             restartText,
             menuText,

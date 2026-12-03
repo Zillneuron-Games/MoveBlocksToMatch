@@ -60,6 +60,13 @@ public sealed class GlobalSettings : ScriptableObject
     [SerializeField, Min(1)]
     private int cloudReconciliationLimit;
 
+    [SerializeField, Min(0), Tooltip("Longest the loading screen waits for a signed-in player's session restore and first cloud sync. The sync keeps running in the background after this.")]
+    private float startupCloudWaitSeconds = 3f;
+
+    [Header("Performance")]
+    [SerializeField, Tooltip("Frame rate requested at startup. Android and iOS run at 30 FPS when this is not set. -1 = platform default.")]
+    private int targetFrameRate = 60;
+
     public int StartingHints
     {
         get
@@ -185,6 +192,22 @@ public sealed class GlobalSettings : ScriptableObject
         get
         {
             return cloudReconciliationLimit;
+        }
+    }
+
+    public float StartupCloudWaitSeconds
+    {
+        get
+        {
+            return startupCloudWaitSeconds;
+        }
+    }
+
+    public int TargetFrameRate
+    {
+        get
+        {
+            return targetFrameRate;
         }
     }
 }

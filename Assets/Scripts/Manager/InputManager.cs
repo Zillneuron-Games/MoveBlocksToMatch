@@ -12,6 +12,9 @@ public class InputManager : MonoBehaviour
 
     private bool isActive;
 
+    // Set once the current swipe has played a move; cleared when a new touch begins.
+    private bool swipeConsumed;
+
     public event EventHandler<InputEventArgs> eventInput;
 
     /// <summary>
@@ -65,13 +68,28 @@ public class InputManager : MonoBehaviour
         isActive = false;
     }
 
-    private void ThrowInputEvent(EInputEvent inputState)
+    /// <summary>Raises the event; returns true when a handler reports that it acted on it.</summary>
+    private bool ThrowInputEvent(EInputEvent inputState)
     {
         EventHandler<InputEventArgs> tempInput = eventInput;
 
         if (tempInput != null)
         {
-            tempInput(this, new InputEventArgs(inputState));
+            InputEventArgs args = new InputEventArgs(inputState);
+            tempInput(this, args);
+            return args.Handled;
+        }
+
+        return false;
+    }
+
+    // One swipe plays at most one move. A swipe that arrives mid-slide is not handled, so it keeps
+    // being offered each frame and still plays once the slide ends, as before; it just never plays twice.
+    private void ThrowSwipeEvent(EInputEvent inputState)
+    {
+        if (ThrowInputEvent(inputState))
+        {
+            swipeConsumed = true;
         }
     }
 
@@ -79,15 +97,17 @@ public class InputManager : MonoBehaviour
     {
         if (Input.touchCount > 0)
         {
-            if (Input.GetTouch(0).phase == TouchPhase.Began)
+            Touch touch = Input.GetTouch(0);
+            if (touch.phase == TouchPhase.Began)
             {
-                TouchFirstPosX = Input.GetTouch(0).position.x;
-                TouchFirstPosY = Input.GetTouch(0).position.y;
+                TouchFirstPosX = touch.position.x;
+                TouchFirstPosY = touch.position.y;
+                swipeConsumed = false;
             }
-            else if (Input.GetTouch(0).phase == TouchPhase.Moved)
+            else if (touch.phase == TouchPhase.Moved && !swipeConsumed)
             {
-                TouchSecondPosX = Input.GetTouch(0).position.x;
-                TouchSecondPosY = Input.GetTouch(0).position.y;
+                TouchSecondPosX = touch.position.x;
+                TouchSecondPosY = touch.position.y;
 
                 float swipeThreshold = SettingsManager.Instance.Settings.SwipeThreshold;
                 if (Mathf.Abs(TouchFirstPosX - TouchSecondPosX) > swipeThreshold || Mathf.Abs(TouchFirstPosY - TouchSecondPosY) > swipeThreshold)
@@ -96,12 +116,12 @@ public class InputManager : MonoBehaviour
                     {
                         if (TouchFirstPosX - TouchSecondPosX < 0)
                         {
-                            ThrowInputEvent(EInputEvent.Right);
+                            ThrowSwipeEvent(EInputEvent.Right);
                             return;
                         }
                         else if (TouchFirstPosX - TouchSecondPosX > 0)
                         {
-                            ThrowInputEvent(EInputEvent.Left);
+                            ThrowSwipeEvent(EInputEvent.Left);
                             return;
                         }
 
@@ -110,12 +130,12 @@ public class InputManager : MonoBehaviour
                     {
                         if (TouchFirstPosY - TouchSecondPosY < 0)
                         {
-                            ThrowInputEvent(EInputEvent.Up);
+                            ThrowSwipeEvent(EInputEvent.Up);
                             return;
                         }
                         else if (TouchFirstPosY - TouchSecondPosY > 0)
                         {
-                            ThrowInputEvent(EInputEvent.Down);
+                            ThrowSwipeEvent(EInputEvent.Down);
                             return;
                         }
                     }

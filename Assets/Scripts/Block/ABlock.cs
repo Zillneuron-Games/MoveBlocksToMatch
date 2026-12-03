@@ -72,7 +72,7 @@ public abstract class ABlock
 
     public void Hide()
     {
-        blockObject.SetActive(true);
+        blockObject.SetActive(false);
     }
 
     #region Methods

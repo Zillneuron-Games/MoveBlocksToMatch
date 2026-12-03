@@ -18,6 +18,12 @@ public class LevelStartData
             }
         }
     }
+    /// <summary>True when a level follows the current one (false on the last level).</summary>
+    public bool HasNextLevel
+    {
+        get { return nextToLoadGameId < levelsCount; }
+    }
+
     public static LevelStartData CreateInstance(int nextGameId)
     {
         GlobalSettings settings = SettingsManager.Instance.Settings;
@@ -41,17 +47,18 @@ public class LevelStartData
     {
         gamesDataDynamic[gameDataDynamic.Id - 1] = gameDataDynamic;
 
-        AccountService.Instance.RecordAttempt(gameDataDynamic.Id, gameDataDynamic.BestAttempt);
-
         if (gameDataDynamic.Id < levelsCount)
         {
             LevelDataDynamic nextGameDataDynamic = gamesDataDynamic[gameDataDynamic.Id];
 
             if (nextGameDataDynamic.NumberOfGamesPlayed == 0)
             {
-                AccountService.Instance.SetNextGameId(nextGameDataDynamic.Id);
+                // Not flushed here: RecordAttempt below saves PlayerPrefs, so a win costs one disk write instead of two.
+                AccountService.Instance.SetNextGameId(nextGameDataDynamic.Id, flush: false);
             }
         }
+
+        AccountService.Instance.RecordAttempt(gameDataDynamic.Id, gameDataDynamic.BestAttempt);
     }
 
     public LevelData GetGameData(int gameId)

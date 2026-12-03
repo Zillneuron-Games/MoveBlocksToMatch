@@ -41,7 +41,10 @@ public class LevelPanel : AFragmentView
     {
         base.Construct();
 
-        this.levelSelector = levelSelector;      
+        this.levelSelector = levelSelector;
+
+        // The number never changes; setting it here lets the pre-warmed Levels canvas build its final text meshes.
+        levelText.text = level.ToString();
     }
 
     protected override void OnLaunch()

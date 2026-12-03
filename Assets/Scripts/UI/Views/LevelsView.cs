@@ -19,9 +19,31 @@ public class LevelsView : ACompleteView, ILevelSelector
     [SerializeField]
     private LevelPanel[] levelPanels;
 
+    protected override void OnConstruct()
+    {
+        base.OnConstruct();
+
+        // Views are constructed during the loading screen. Building this canvas the first time cost ~127 ms on the
+        // main thread (Editor), which used to land on the player's first tap of the Levels button. Pay it here
+        // instead, fully hidden: the canvas ends up in the same state it is in after any visit to this view.
+        PrepareCanvas();
+        SetVisible(false);
+        canvas.enabled = true;
+    }
+
     protected override void OnInitialize()
     {
         base.OnInitialize();
+
+        PrepareCanvas();
+    }
+
+    private void PrepareCanvas()
+    {
+        if (canvas != null)
+        {
+            return;
+        }
 
         canvas = GetComponentInParent<Canvas>(true);
 

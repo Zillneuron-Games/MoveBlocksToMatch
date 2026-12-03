@@ -20,7 +20,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
 {
     /// <summary>Authenticates the device's platform account with Unity Services.</summary>
     [UnityEngine.Scripting.APIUpdating.MovedFrom(true, sourceNamespace: "", sourceAssembly: "Assembly-CSharp")]
-    public class SignInService : MonoSingleton<SignInService>
+    public class SignInService : MonoSingleton<SignInService>, IAccountIdentity
     {
         private static readonly TimeSpan ProviderTimeout = TimeSpan.FromMinutes(2);
 

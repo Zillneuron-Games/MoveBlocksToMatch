@@ -9,12 +9,15 @@ public class SoundManager :MonoSingleton<SoundManager>
     private bool musicOn;
     private bool musicStarted;
     private bool musicPaused;
+    private bool musicPausedForResult;
     private AccountService accountService;
 
     [SerializeField]
     private AudioSource moveSound;
     [SerializeField]
     private AudioSource buttonSound;
+    [SerializeField]
+    private AudioSource winSound;
     [SerializeField]
     private AudioSource backgroundMusic;
 
@@ -81,6 +84,12 @@ public class SoundManager :MonoSingleton<SoundManager>
         accountService.SetMusicEnabled(on);
     }
 
+    public void SetMusicPausedForResult(bool paused)
+    {
+        musicPausedForResult = paused;
+        UpdateMusic();
+    }
+
     private void ApplySettings(SettingsData settings)
     {
         soundOn = settings.SoundEnabled;
@@ -100,7 +109,7 @@ public class SoundManager :MonoSingleton<SoundManager>
             return;
         }
 
-        if (!musicOn)
+        if (!musicOn || musicPausedForResult)
         {
             if (backgroundMusic.isPlaying)
             {
@@ -138,6 +147,11 @@ public class SoundManager :MonoSingleton<SoundManager>
         if (buttonSound != null)
         {
             buttonSound.Stop();
+        }
+
+        if (winSound != null)
+        {
+            winSound.Stop();
         }
     }
 
@@ -179,5 +193,15 @@ public class SoundManager :MonoSingleton<SoundManager>
         {
             buttonSound.Play();
         }
+    }
+
+    public void PlayWinSound()
+    {
+        if (!soundOn || winSound == null)
+        {
+            return;
+        }
+
+        winSound.Play();
     }
 }

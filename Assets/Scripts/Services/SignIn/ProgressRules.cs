@@ -77,6 +77,54 @@ namespace Zillneuron.Blockmates.Services.SignIn
             return result.ToArray();
         }
 
+        /// <summary>
+        /// Recovery for a record that fails <see cref="Normalize(LevelDataDynamic[], int)"/>: drops invalid entries and keeps
+        /// the longest valid sequential run from level 1, then pads to <paramref name="minimumLevelCount"/>. Never throws FormatException.
+        /// </summary>
+        public static LevelDataDynamic[] Salvage(LevelDataDynamic[] source, int minimumLevelCount)
+        {
+            var byId = new SortedDictionary<int, LevelDataDynamic>();
+            foreach (LevelDataDynamic entry in source ?? Array.Empty<LevelDataDynamic>())
+            {
+                if (entry == null || entry.Id < 1 || entry.BestAttempt < 0 || entry.NumberOfGamesPlayed < 0)
+                {
+                    continue;
+                }
+
+                if (!byId.TryGetValue(entry.Id, out LevelDataDynamic existing))
+                {
+                    byId.Add(entry.Id, new LevelDataDynamic(entry.Id, entry.BestAttempt, entry.NumberOfGamesPlayed));
+                }
+                else
+                {
+                    existing.BestAttempt = BestPositive(existing.BestAttempt, entry.BestAttempt);
+                    existing.NumberOfGamesPlayed = Math.Max(existing.NumberOfGamesPlayed, entry.NumberOfGamesPlayed);
+                }
+            }
+
+            // Same acceptance rules as Normalize, but stop at the first violation instead of throwing.
+            var kept = new List<LevelDataDynamic>(byId.Count);
+            int expectedId = 1;
+            bool foundIncomplete = false;
+            foreach (LevelDataDynamic value in byId.Values)
+            {
+                bool hasActivity = value.BestAttempt != 0 || value.NumberOfGamesPlayed != 0;
+                if (value.Id != expectedId ||
+                    (foundIncomplete && hasActivity) ||
+                    (value.BestAttempt == int.MaxValue && value.Id != 1) ||
+                    (value.BestAttempt > 0 && value.NumberOfGamesPlayed == 0))
+                {
+                    break;
+                }
+
+                expectedId++;
+                foundIncomplete = foundIncomplete || !IsCompleted(value);
+                kept.Add(value);
+            }
+
+            return Normalize(kept.ToArray(), minimumLevelCount);
+        }
+
         public static int LastUnlockedLevel(LevelDataDynamic[] data)
         {
             LevelDataDynamic[] clean = Normalize(data);
@@ -98,7 +146,39 @@ namespace Zillneuron.Blockmates.Services.SignIn
 
         private static bool IsCompleted(LevelDataDynamic level)
         {
-            return level.BestAttempt > 0 && level.BestAttempt < int.MaxValue;
+            return IsCompletedScore(level.BestAttempt);
+        }
+
+        /// <summary>True for a real completed step count; 0 and int.MaxValue (level 1 sentinel) mean "not completed".</summary>
+        public static bool IsCompletedScore(int bestAttempt)
+        {
+            return bestAttempt > 0 && bestAttempt < int.MaxValue;
+        }
+
+        /// <summary>
+        /// Stars for a step count: 3 at or under the minimum, 2 within max(1, ceil(minimum * percentage / 100)) extra steps,
+        /// otherwise 1. An uncompleted score (0 or the int.MaxValue sentinel) has no stars.
+        /// </summary>
+        public static int GetStars(int minimumSteps, int bestAttempt, float twoStarsThresholdPercentage)
+        {
+            if (!IsCompletedScore(bestAttempt))
+            {
+                return 0;
+            }
+
+            int twoStarsAllowedExtraSteps = Math.Max(1, (int)Math.Ceiling(minimumSteps * twoStarsThresholdPercentage / 100f));
+
+            if (bestAttempt <= minimumSteps)
+            {
+                return 3;
+            }
+
+            if (bestAttempt <= minimumSteps + twoStarsAllowedExtraSteps)
+            {
+                return 2;
+            }
+
+            return 1;
         }
 
         public static bool HasProgress(LevelDataDynamic[] levels)

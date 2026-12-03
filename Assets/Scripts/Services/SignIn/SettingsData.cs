@@ -102,6 +102,33 @@ namespace Zillneuron.Blockmates.Services.SignIn
             return result;
         }
 
+        /// <summary>
+        /// Best-effort reading of a record that failed <see cref="Normalize"/>: keeps the valid fields, clamps negative
+        /// timestamps to 0 and drops a language this version does not know (default language, timestamp 0, so a real
+        /// choice from another record wins any merge).
+        /// </summary>
+        public static SettingsData Repair(SettingsData source)
+        {
+            SettingsData repaired = CreateInitial();
+            if (source == null)
+            {
+                return repaired;
+            }
+
+            repaired.SoundEnabled = source.SoundEnabled;
+            repaired.MusicEnabled = source.MusicEnabled;
+            repaired.SoundChangedAtUtcTicks = Math.Max(0, source.SoundChangedAtUtcTicks);
+            repaired.MusicChangedAtUtcTicks = Math.Max(0, source.MusicChangedAtUtcTicks);
+
+            if (source.LanguageCode >= 0 && source.LanguageCode < Enum.GetNames(typeof(ELanguageCode)).Length)
+            {
+                repaired.LanguageCode = source.LanguageCode;
+                repaired.LanguageChangedAtUtcTicks = Math.Max(0, source.LanguageChangedAtUtcTicks);
+            }
+
+            return repaired;
+        }
+
         public static long NextTimestamp(long previousTicks)
         {
             return Math.Max(DateTime.UtcNow.Ticks, checked(previousTicks + 1));

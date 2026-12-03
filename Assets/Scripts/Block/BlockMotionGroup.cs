@@ -28,8 +28,10 @@ public sealed class BlockMotionGroup
         this.cellSize = Mathf.Max(1f, cellSize);
 
         float longestDistance = 0f;
-        foreach (ABlock block in blocks)
+        // Indexed loop: foreach over IList<T> boxes the enumerator (one allocation per slide).
+        for (int i = 0; i < blocks.Count; i++)
         {
+            ABlock block = blocks[i];
             float distance = block.BeginMotion();
             if (distance > 0f)
             {

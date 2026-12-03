@@ -14,6 +14,7 @@ public class ResultDialog : ADialog
     private Action onClickRestart;
     private Action onClickMenu;
     private Action onClickNext;
+    private SoundManager soundManager;
 
     [SerializeField]
     private GameObject[] stars;
@@ -41,7 +42,7 @@ public class ResultDialog : ADialog
 
     public static ADialogParameters CreateDialogParameters(int steps, int bestSteps, int minimalSteps, bool isNextLevelAvailable, string restartButtonName, string menuButtonName, string nextButtonName, Action onClickRestart, Action onClickMenu, Action onClickNext)
     {
-        return new ResultDialogParameters(steps, minimalSteps, bestSteps, isNextLevelAvailable, restartButtonName, menuButtonName, nextButtonName, onClickRestart, onClickMenu, onClickNext);
+        return new ResultDialogParameters(steps, bestSteps, minimalSteps, isNextLevelAvailable, restartButtonName, menuButtonName, nextButtonName, onClickRestart, onClickMenu, onClickNext);
     }
 
     public override void SetUp(ADialogParameters parameters)
@@ -78,6 +79,13 @@ public class ResultDialog : ADialog
 
         nextButton.interactable = isNextLevelAvailable;
 
+        if (!gameObject.activeSelf)
+        {
+            soundManager = SoundManager.Instance;
+            soundManager.SetMusicPausedForResult(true);
+            soundManager.PlayWinSound();
+        }
+
         gameObject.SetActive(true);
     }
 
@@ -86,6 +94,15 @@ public class ResultDialog : ADialog
         base.OnFinish();
 
         gameObject.SetActive(false);
+    }
+
+    private void OnDisable()
+    {
+        if (soundManager != null)
+        {
+            soundManager.SetMusicPausedForResult(false);
+            soundManager = null;
+        }
     }
 
     public void OnClick_Restart()

@@ -1,7 +1,6 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Unity.Services.CloudSave;
 using UnityEngine;
 using UnityEngine.Scripting.APIUpdating;
 using Zillneuron.Utilities;
@@ -35,9 +34,9 @@ namespace Zillneuron.Blockmates.Services.SignIn
         public event Action<Exception> OnSynchronizationFailed;
 
 
-        private SignInService signInService;
+        private IAccountIdentity signInService;
         private DataStoreService localStoreService;
-        private DataSyncService cloudSyncService;
+        private IPlayerCloudStore cloudSyncService;
 
         private LevelData[] levels;
         private LevelDataDynamic[] levelsDynamics;
@@ -199,33 +198,30 @@ namespace Zillneuron.Blockmates.Services.SignIn
 
         public int GetLevelStars(int minimumSteps, int bestAttempt)
         {
-            float percentage = SettingsManager.Instance.Settings.TwoStartThresholdInPercentage;
-            int stars = 0;
-            int twoStarsAllowedExtraSteps = Mathf.Max(1, Mathf.CeilToInt(minimumSteps * percentage / 100f));
-
-            if (bestAttempt != 0)
-            {
-                if (bestAttempt <= minimumSteps)
-                {
-                    stars = 3;
-                }
-                else if (bestAttempt <= minimumSteps + twoStarsAllowedExtraSteps)
-                {
-                    stars = 2;
-                }
-                else
-                {
-                    stars = 1;
-                }
-            }
-
-            return stars;
+            return ProgressRules.GetStars(minimumSteps, bestAttempt, SettingsManager.Instance.Settings.TwoStartThresholdInPercentage);
         }
 
-        public void SetNextGameId(int gameId)
+        /// <param name="flush">False when a save that follows immediately (e.g. RecordAttempt) will write it to disk.</param>
+        public void SetNextGameId(int gameId, bool flush = true)
         {
             PlayerPrefs.SetInt(NextLevelId + "_" + PlayerId, gameId);
-            PlayerPrefs.Save();
+            if (flush)
+            {
+                PlayerPrefs.Save();
+            }
+        }
+
+        /// <summary>Test seam: use these services instead of the scene singletons. Call before InitializeAsync.</summary>
+        internal void UseServicesForTests(IAccountIdentity identity, IPlayerCloudStore cloud, DataStoreService localStore)
+        {
+            if (startupInitialized)
+            {
+                throw new InvalidOperationException("Services must be replaced before InitializeAsync.");
+            }
+
+            signInService = identity;
+            cloudSyncService = cloud;
+            localStoreService = localStore;
         }
 
         /// <summary>Restore the last local profile, then reconcile a signed-in account when online.</summary>
@@ -239,9 +235,10 @@ namespace Zillneuron.Blockmates.Services.SignIn
                     return;
                 }
 
-                signInService = SignInService.Instance;
-                localStoreService = DataStoreService.Instance;
-                cloudSyncService = DataSyncService.Instance;
+                // Tests may have provided fakes through UseServicesForTests.
+                signInService ??= SignInService.Instance;
+                localStoreService ??= DataStoreService.Instance;
+                cloudSyncService ??= DataSyncService.Instance;
                 levels = localStoreService.LoadLevels();
                 string lastId = PlayerPrefs.GetString(LastAccountKey, string.Empty);
                 if (!string.IsNullOrEmpty(lastId))
@@ -249,19 +246,44 @@ namespace Zillneuron.Blockmates.Services.SignIn
                     RestoreLastLocalIdentity();
                 }
 
-                if (IsLinked)
+                startupInitialized = true;
+            }
+            finally
+            {
+                operationGate.Release();
+            }
+
+            if (!IsLinked)
+            {
+                return;
+            }
+
+            // The local save is already playable. Wait a bounded time for the session restore and first sync,
+            // so a fast network still shows cloud progress on the first screen, but a slow one never holds the
+            // loading screen; whatever is still running finishes in the background (OnLevelsChanged and
+            // OnSettingsChanged report the merged data).
+            Task cloudStartup = RestoreSessionAndSyncAsync(PlayerId);
+            float timeout = Mathf.Max(0f, SettingsManager.Instance.Settings.StartupCloudWaitSeconds);
+            await Task.WhenAny(cloudStartup, Task.Delay(TimeSpan.FromSeconds(timeout)));
+        }
+
+        // Never throws: failures fall back to playing from the local save, as before.
+        private async Task RestoreSessionAndSyncAsync(string expectedPlayerId)
+        {
+            // Holds the gate like InitializeAsync did, so a log-in/out tapped meanwhile waits for the restore.
+            await operationGate.WaitAsync();
+            try
+            {
+                if (!IsLinked || !string.Equals(PlayerId, expectedPlayerId, StringComparison.Ordinal))
                 {
-                    try
-                    {
-                        await signInService.RestoreSessionAsync(PlayerId);
-                    }
-                    catch (Exception error)
-                    {
-                        Debug.LogWarning("Playing from the local account save: " + error.Message);
-                    }
+                    return;
                 }
 
-                startupInitialized = true;
+                await signInService.RestoreSessionAsync(expectedPlayerId);
+            }
+            catch (Exception error)
+            {
+                Debug.LogWarning("Playing from the local account save: " + error.Message);
             }
             finally
             {
@@ -348,13 +370,15 @@ namespace Zillneuron.Blockmates.Services.SignIn
                     }
                     else
                     {
+                        // An unreadable cloud record (newer app version, damage) is never overwritten; its salvaged
+                        // valid progress still counts, but its settings and balance are not trusted.
                         accountLevels = ProgressRules.Merge(accountLevels, cloudLevels.Levels);
-                        if (cloudSettings.Exists)
+                        if (cloudSettings.Exists && cloudSettings.Readable)
                         {
                             accountSettings = SettingsData.Merge(accountSettings, cloudSettings.Data);
                         }
 
-                        if (cloudInventory.Exists)
+                        if (cloudInventory.Exists && cloudInventory.Readable)
                         {
                             accountInventory = InventoryData.Merge(accountInventory, cloudInventory.Data);
                         }
@@ -644,6 +668,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
                 }
 
                 string identity = PlayerId;
+                bool allReadable = true;
 
                 int reconciliationLimit = SettingsManager.Instance.Settings.CloudReconciliationLimit;
                 for (int attempt = 0; attempt < reconciliationLimit; attempt++)
@@ -651,6 +676,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
                     // 1. Level progress: keep the best valid sequential progress.
                     LevelsCloudSnapshot levelCloud = await cloudSyncService.DownloadAsync();
                     RequireSameCloudIdentity(identity);
+                    allReadable = levelCloud.Readable;
                     LevelDataDynamic[] mergedLevels = ProgressRules.Merge(levelsDynamics, levelCloud.Levels);
 
                     if (!ProgressRules.Same(levelsDynamics, mergedLevels))
@@ -659,7 +685,8 @@ namespace Zillneuron.Blockmates.Services.SignIn
                     }
 
                     LevelDataDynamic[] sendingLevels = ProgressRules.Clone(levelsDynamics);
-                    bool writeLevels = levelCloud.Exists ? !ProgressRules.Same(levelCloud.Levels, sendingLevels) : ProgressRules.HasProgress(sendingLevels);
+                    bool writeLevels = levelCloud.Readable &&
+                        (levelCloud.Exists ? !ProgressRules.Same(levelCloud.Levels, sendingLevels) : ProgressRules.HasProgress(sendingLevels));
 
                     if (writeLevels)
                     {
@@ -667,7 +694,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
                         {
                             await cloudSyncService.UploadAsync(sendingLevels, levelCloud);
                         }
-                        catch (CloudSaveException error) when (string.Equals(error.Reason.ToString(), "Conflict", StringComparison.Ordinal))
+                        catch (CloudWriteConflictException)
                         {
                             continue;
                         }
@@ -678,8 +705,9 @@ namespace Zillneuron.Blockmates.Services.SignIn
                     SettingsCloudSnapshot settingsCloud = await cloudSyncService.DownloadSettingsAsync();
 
                     RequireSameCloudIdentity(identity);
+                    allReadable &= settingsCloud.Readable;
 
-                    if (settingsCloud.Exists)
+                    if (settingsCloud.Exists && settingsCloud.Readable)
                     {
                         SettingsData mergedSettings = SettingsData.Merge(settings, settingsCloud.Data);
                         if (!SettingsData.Same(settings, mergedSettings))
@@ -689,7 +717,8 @@ namespace Zillneuron.Blockmates.Services.SignIn
                     }
 
                     SettingsData sendingSettings = Settings;
-                    bool writeSettings = settingsCloud.Exists ? !SettingsData.Same(settingsCloud.Data, sendingSettings) : !SettingsData.IsDefault(sendingSettings);
+                    bool writeSettings = settingsCloud.Readable &&
+                        (settingsCloud.Exists ? !SettingsData.Same(settingsCloud.Data, sendingSettings) : !SettingsData.IsDefault(sendingSettings));
 
                     if (writeSettings)
                     {
@@ -697,8 +726,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
                         {
                             await cloudSyncService.UploadSettingsAsync(sendingSettings, settingsCloud);
                         }
-                        catch (CloudSaveException error) when (
-                            string.Equals(error.Reason.ToString(), "Conflict", StringComparison.Ordinal))
+                        catch (CloudWriteConflictException)
                         {
                             continue;
                         }
@@ -708,7 +736,8 @@ namespace Zillneuron.Blockmates.Services.SignIn
                     // 3. Inventory: independent last-change-wins hint balance.
                     InventoryCloudSnapshot inventoryCloud = await cloudSyncService.DownloadInventoryAsync();
                     RequireSameCloudIdentity(identity);
-                    if (inventoryCloud.Exists)
+                    allReadable &= inventoryCloud.Readable;
+                    if (inventoryCloud.Exists && inventoryCloud.Readable)
                     {
                         // An existing cloud balance takes precedence over an untouched starter grant.
                         InventoryData mergedInventory = inventory.HintsChangedAtUtcTicks == 0
@@ -721,7 +750,8 @@ namespace Zillneuron.Blockmates.Services.SignIn
                     }
 
                     InventoryData sendingInventory = Inventory;
-                    bool writeInventory = inventoryCloud.Exists ? !InventoryData.Same(inventoryCloud.Data, sendingInventory) : !InventoryData.IsDefault(sendingInventory);
+                    bool writeInventory = inventoryCloud.Readable &&
+                        (inventoryCloud.Exists ? !InventoryData.Same(inventoryCloud.Data, sendingInventory) : !InventoryData.IsDefault(sendingInventory));
 
                     if (writeInventory)
                     {
@@ -729,7 +759,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
                         {
                             await cloudSyncService.UploadInventoryAsync(sendingInventory, inventoryCloud);
                         }
-                        catch (CloudSaveException error) when (string.Equals(error.Reason.ToString(), "Conflict", StringComparison.Ordinal))
+                        catch (CloudWriteConflictException)
                         {
                             continue;
                         }
@@ -738,9 +768,11 @@ namespace Zillneuron.Blockmates.Services.SignIn
 
                     // 4. Re-read and verify each key. This also detects non-atomic
                     // first-time creates and local changes during network requests.
+                    // A record this version cannot read was not written, so it is not verified either.
                     LevelsCloudSnapshot checkedLevels = await cloudSyncService.DownloadAsync();
                     RequireSameCloudIdentity(identity);
-                    bool levelsMatch = checkedLevels.Exists ? ProgressRules.Same(checkedLevels.Levels, sendingLevels) : !ProgressRules.HasProgress(sendingLevels);
+                    bool levelsMatch = !levelCloud.Readable || !checkedLevels.Readable ||
+                        (checkedLevels.Exists ? ProgressRules.Same(checkedLevels.Levels, sendingLevels) : !ProgressRules.HasProgress(sendingLevels));
                     if (!levelsMatch)
                     {
                         continue;
@@ -748,9 +780,10 @@ namespace Zillneuron.Blockmates.Services.SignIn
 
                     SettingsCloudSnapshot checkedSettings = await cloudSyncService.DownloadSettingsAsync();
                     RequireSameCloudIdentity(identity);
-                    bool settingsMatch = checkedSettings.Exists
-                        ? SettingsData.Same(checkedSettings.Data, sendingSettings)
-                        : SettingsData.IsDefault(sendingSettings);
+                    bool settingsMatch = !settingsCloud.Readable || !checkedSettings.Readable ||
+                        (checkedSettings.Exists
+                            ? SettingsData.Same(checkedSettings.Data, sendingSettings)
+                            : SettingsData.IsDefault(sendingSettings));
                     if (!settingsMatch)
                     {
                         continue;
@@ -758,9 +791,10 @@ namespace Zillneuron.Blockmates.Services.SignIn
 
                     InventoryCloudSnapshot checkedInventory = await cloudSyncService.DownloadInventoryAsync();
                     RequireSameCloudIdentity(identity);
-                    bool inventoryMatch = checkedInventory.Exists
-                        ? InventoryData.Same(checkedInventory.Data, sendingInventory)
-                        : InventoryData.IsDefault(sendingInventory);
+                    bool inventoryMatch = !inventoryCloud.Readable || !checkedInventory.Readable ||
+                        (checkedInventory.Exists
+                            ? InventoryData.Same(checkedInventory.Data, sendingInventory)
+                            : InventoryData.IsDefault(sendingInventory));
                     if (!inventoryMatch)
                     {
                         continue;
@@ -772,6 +806,13 @@ namespace Zillneuron.Blockmates.Services.SignIn
                         !SettingsData.Same(settings, sendingSettings) ||
                         !InventoryData.Same(inventory, sendingInventory))
                     {
+                        return false;
+                    }
+
+                    if (!allReadable)
+                    {
+                        // Keep the pending flag: what this version could not read was left untouched in the cloud.
+                        Debug.LogWarning("Some cloud data could not be read by this version of the game and was left unchanged.");
                         return false;
                     }
 
@@ -954,7 +995,15 @@ namespace Zillneuron.Blockmates.Services.SignIn
 
         private void OnApplicationPause(bool paused)
         {
-            if (!paused || pauseSyncAttempted || syncing || !IsCloudAvailable || !HasPendingUpload)
+            if (!paused)
+            {
+                // Back in the foreground: the next trip to the background may sync again.
+                // (Previously this was only reset by an account change, so later backgrounds never synced.)
+                pauseSyncAttempted = false;
+                return;
+            }
+
+            if (pauseSyncAttempted || syncing || !IsCloudAvailable || !HasPendingUpload)
             {
                 return;
             }

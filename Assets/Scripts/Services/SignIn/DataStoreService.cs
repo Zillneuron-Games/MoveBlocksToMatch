@@ -17,6 +17,9 @@ namespace Zillneuron.Blockmates.Services.SignIn
         private const string SettingsPrefix = "settings_data_";
         private const string InventoryPrefix = "inventory_data_";
 
+        // An unreadable record is copied here before it is repaired, so nothing is lost for good.
+        private const string CorruptBackupSuffix = "_corrupt_backup";
+
         public string CurrentPlayerId
         {
             get;
@@ -59,25 +62,37 @@ namespace Zillneuron.Blockmates.Services.SignIn
             }
 
             string json = PlayerPrefs.GetString(key);
-            if (string.IsNullOrWhiteSpace(json))
+            try
             {
-                throw new FormatException("Local level JSON is empty.");
-            }
+                if (string.IsNullOrWhiteSpace(json))
+                {
+                    throw new FormatException("Local level JSON is empty.");
+                }
 
-            LevelsData envelope = JsonUtility.FromJson<LevelsData>(json);
-            if (envelope == null || envelope.Levels == null)
+                LevelsData envelope = JsonUtility.FromJson<LevelsData>(json);
+                if (envelope == null || envelope.Levels == null)
+                {
+                    throw new FormatException("Local level JSON has no Levels array.");
+                }
+
+                LevelDataDynamic[] levels = ProgressRules.Normalize(envelope.Levels, levelCount);
+                if (levels.Length != envelope.Levels.Length ||
+                    (levels.Length > 0 && envelope.Levels[0].BestAttempt != levels[0].BestAttempt))
+                {
+                    SaveLevelDynamics(levels);
+                }
+
+                return levels;
+            }
+            catch (Exception error) when (IsUnreadable(error))
             {
-                throw new FormatException("Local level JSON has no Levels array.");
+                // Keep the longest valid run of progress instead of leaving the game unable to start.
+                // A linked account gets the rest back from Cloud Save, whose merge keeps the best of both.
+                BackUpCorruptRecord(key, json, error);
+                LevelDataDynamic[] salvaged = ProgressRules.Salvage(TryParse<LevelsData>(json)?.Levels, levelCount);
+                SaveLevelDynamics(salvaged);
+                return salvaged;
             }
-
-            LevelDataDynamic[] levels = ProgressRules.Normalize(envelope.Levels, levelCount);
-            if (levels.Length != envelope.Levels.Length ||
-                (levels.Length > 0 && envelope.Levels[0].BestAttempt != levels[0].BestAttempt))
-            {
-                SaveLevelDynamics(levels);
-            }
-
-            return levels;
         }
 
         public void SaveLevelDynamics(LevelDataDynamic[] levels)
@@ -98,18 +113,29 @@ namespace Zillneuron.Blockmates.Services.SignIn
             }
 
             string json = PlayerPrefs.GetString(key);
-            if (string.IsNullOrWhiteSpace(json))
+            try
             {
-                throw new FormatException("Local settings JSON is empty.");
-            }
+                if (string.IsNullOrWhiteSpace(json))
+                {
+                    throw new FormatException("Local settings JSON is empty.");
+                }
 
-            SettingsData value = JsonUtility.FromJson<SettingsData>(json);
-            if (value == null)
+                SettingsData value = JsonUtility.FromJson<SettingsData>(json);
+                if (value == null)
+                {
+                    throw new FormatException("Local settings JSON is invalid.");
+                }
+
+                return SettingsData.Normalize(value);
+            }
+            catch (Exception error) when (IsUnreadable(error))
             {
-                throw new FormatException("Local settings JSON is invalid.");
+                // Repaired fields get a zero timestamp, so an existing cloud value wins the next merge.
+                BackUpCorruptRecord(key, json, error);
+                SettingsData repaired = SettingsData.Repair(TryParse<SettingsData>(json));
+                SaveSettings(repaired);
+                return repaired;
             }
-
-            return SettingsData.Normalize(value);
         }
 
         public void SaveSettings(SettingsData data)
@@ -127,18 +153,29 @@ namespace Zillneuron.Blockmates.Services.SignIn
             }
 
             string json = PlayerPrefs.GetString(key);
-            if (string.IsNullOrWhiteSpace(json))
+            try
             {
-                throw new FormatException("Local inventory JSON is empty.");
-            }
+                if (string.IsNullOrWhiteSpace(json))
+                {
+                    throw new FormatException("Local inventory JSON is empty.");
+                }
 
-            InventoryData value = JsonUtility.FromJson<InventoryData>(json);
-            if (value == null)
+                InventoryData value = JsonUtility.FromJson<InventoryData>(json);
+                if (value == null)
+                {
+                    throw new FormatException("Local inventory JSON is invalid.");
+                }
+
+                return InventoryData.Normalize(value);
+            }
+            catch (Exception error) when (IsUnreadable(error))
             {
-                throw new FormatException("Local inventory JSON is invalid.");
+                // A zero change timestamp lets an existing cloud balance win the next merge.
+                BackUpCorruptRecord(key, json, error);
+                InventoryData repaired = InventoryData.Repair(TryParse<InventoryData>(json));
+                SaveInventory(repaired);
+                return repaired;
             }
-
-            return InventoryData.Normalize(value);
         }
 
         public void SaveInventory(InventoryData data)
@@ -164,6 +201,36 @@ namespace Zillneuron.Blockmates.Services.SignIn
             PlayerPrefs.DeleteKey(KeyFor(SettingsPrefix, playerId));
             PlayerPrefs.DeleteKey(KeyFor(InventoryPrefix, playerId));
             PlayerPrefs.Save();
+        }
+
+        // FormatException: our own validation. ArgumentException: JsonUtility could not parse the text.
+        private static bool IsUnreadable(Exception error)
+        {
+            return error is FormatException || error is ArgumentException;
+        }
+
+        private static void BackUpCorruptRecord(string key, string json, Exception error)
+        {
+            Debug.LogError($"Save record '{key}' was unreadable and has been repaired; the original is kept in '{key}{CorruptBackupSuffix}'. {error.Message}");
+            PlayerPrefs.SetString(key + CorruptBackupSuffix, json ?? string.Empty);
+            PlayerPrefs.Save();
+        }
+
+        internal static T TryParse<T>(string json) where T : class
+        {
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                return null;
+            }
+
+            try
+            {
+                return JsonUtility.FromJson<T>(json);
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
         }
 
         private string ActiveKey(string prefix)

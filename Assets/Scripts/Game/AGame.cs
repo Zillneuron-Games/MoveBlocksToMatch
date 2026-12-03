@@ -58,9 +58,10 @@ public abstract class AGame
         get { return stepsCounter; }
     }
 
+    /// <summary>Best completed step count for display; 0 while the level is not completed (including the level 1 int.MaxValue sentinel).</summary>
     public int BestStepsCount
     {
-        get { return gameDataDynamic.BestAttempt; }
+        get { return gameDataDynamic.BestAttempt == int.MaxValue ? 0 : gameDataDynamic.BestAttempt; }
     }
 
     public int MinimumStepsCount
@@ -205,10 +206,16 @@ public abstract class AGame
             List<ABlock> allMovableBlocks = new List<ABlock>();
             AddMovableBlocks(allMovableBlocks);
 
+            // Two passes: free every tile first, then occupy the restored ones. Freeing and occupying block by block
+            // emptied a tile another block had just been restored onto (e.g. undoing a chain where red led blue),
+            // leaving a block on an "empty" tile that a later move could slide a second block onto.
             foreach (ABlock block in allMovableBlocks)
             {
                 block.CurrentTile.SetEmpty();
+            }
 
+            foreach (ABlock block in allMovableBlocks)
+            {
                 Vector2 blockPosition = prevStep.GetPositionById(block.Id);
                 Tile tile = gameBoardGrid[(int)blockPosition.x, (int)blockPosition.y];
 
@@ -318,7 +325,7 @@ public abstract class AGame
 
         if (tempFinalTransformEvent != null)
         {
-            tempFinalTransformEvent(this, new EventArgs());
+            tempFinalTransformEvent(this, EventArgs.Empty);
         }
     }
 
@@ -330,7 +337,7 @@ public abstract class AGame
 
         if (tempBlockMatchEvent != null)
         {
-            tempBlockMatchEvent(this, new EventArgs());
+            tempBlockMatchEvent(this, EventArgs.Empty);
         }
 
     }
@@ -341,7 +348,7 @@ public abstract class AGame
 
         if (tempTransformOverEvent != null)
         {
-            tempTransformOverEvent(this, new EventArgs());
+            tempTransformOverEvent(this, EventArgs.Empty);
         }
 
     }

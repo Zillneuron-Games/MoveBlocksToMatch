@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -52,40 +53,86 @@ public class LoadingView : StartView
 
     protected async void InitializeServices()
     {
-        loadingBarTargetProgress = 0.2f;
+        // async void: an exception here used to leave the game on the loading bar forever.
+        try
+        {
+            await InitializeServicesAsync();
+        }
+        catch (Exception error)
+        {
+            Debug.LogException(error);
+            await ShowStartupErrorAsync();
+        }
+    }
+
+    private async Task InitializeServicesAsync()
+    {
+        SetLoadingBarTarget(0.2f);
 
         await AccountService.Instance.InitializeAsync();
 
         needsWelcome = AccountService.Instance.NeedsWelcome;
 
-        loadingBarTargetProgress = 0.4f;
+        SetLoadingBarTarget(0.4f);
 
         if (needsWelcome)
         {
             await Task.Delay(100);
 
-            loadingBarTargetProgress = 0.6f;
+            SetLoadingBarTarget(0.6f);
 
             await Task.Delay(100);
 
-            loadingBarTargetProgress = 0.8f;
+            SetLoadingBarTarget(0.8f);
 
             await Task.Delay(100);
 
-            loadingBarTargetProgress = 1.0f;
+            SetLoadingBarTarget(1.0f);
         }
         else
         {
-            loadingBarTargetProgress = 0.6f;
+            SetLoadingBarTarget(0.6f);
 
             await Task.Delay(100);
             
-            loadingBarTargetProgress = 0.8f;
+            SetLoadingBarTarget(0.8f);
 
             await LocalizationManager.Instance.Initialize(AccountService.Instance.LanguageCode);
 
-            loadingBarTargetProgress = 1.0f;
+            SetLoadingBarTarget(1.0f);
         }
+    }
+
+    // Never moves the bar backwards (a retry starts the steps again).
+    private void SetLoadingBarTarget(float progress)
+    {
+        loadingBarTargetProgress = Mathf.Max(loadingBarTargetProgress, progress);
+    }
+
+    private async Task ShowStartupErrorAsync()
+    {
+        // The failure can happen in the first frame, before GameplayManager.Start has constructed the views.
+        while (this != null && !ViewContext.Instance.IsInitialized)
+        {
+            await Task.Yield();
+        }
+
+        if (this == null)
+        {
+            return;
+        }
+
+        // Translations may be what failed to load, so this message is not localized (as in WelcomeView).
+        ADialogParameters parameters = GameOverDialog.CreateDialogParameters(
+            "Something went wrong while starting the game. Please try again.",
+            "Retry",
+            () =>
+            {
+                ViewContext.Instance.HideDialog<GameOverDialog>();
+                InitializeServices();
+            });
+
+        ViewContext.Instance.OpenDialog<GameOverDialog>(parameters);
     }
 
     private void StartLoadingBarProgress()
