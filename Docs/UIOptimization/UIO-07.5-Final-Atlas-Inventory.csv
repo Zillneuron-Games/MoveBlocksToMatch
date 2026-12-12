@@ -1,0 +1,7 @@
+﻿atlas,default_max,android_max,ios_configured_max,width_px,height_px,actual_android_primary_pages,sprite_count,packed_rect_area_px2,page_area_px2,occupancy_pct,unused_rect_area_px2,texture_format,mip_levels,compressed_payload_bytes,editor_evidence,editor_validation,apk_validation,packaged_primary_pages,packaged_width_px,packaged_height_px,packaged_mip_levels,packaged_payload_bytes,packaged_sprite_bindings
+LoadingAtlas,1024,1024,1024,512,1024,1,4,480783.326,524288,91.702,43504.674,RGBA_ASTC6X6_UNorm,1,235296,FreshTargetPack,Pass,Pass — inspected in Development APK,1,512,1024,1,235296,4
+LevelsAtlas,512,512,512,512,512,1,10,186855.291,262144,71.28,75288.709,RGBA_ASTC8X8_UNorm,1,65536,FreshTargetPack,Pass,Pass — inspected in Development APK,1,512,512,1,65536,10
+MainMenuAtlas,1024,1024,1024,1024,1024,1,9,718572.375,1048576,68.528,330003.625,RGBA_ASTC6X6_UNorm,1,467856,FreshTargetPack,Pass,Pass — inspected in Development APK,1,1024,1024,1,467856,9
+WelcomeAtlas,1024,1024,1024,512,1024,1,5,422340.513,524288,80.555,101947.487,RGBA_ASTC6X6_UNorm,1,235296,FreshTargetPack,Pass,Pass — inspected in Development APK,1,512,1024,1,235296,5
+DialogsAtlas,2048,2048,2048,1024,2048,1,34,1503193.488,2097152,71.678,593958.512,RGBA_ASTC6X6_UNorm,1,935712,FreshTargetPack,Pass,Pass — inspected in Development APK,1,1024,2048,1,935712,34
+GameplayAtlas,2048,2048,2048,1024,2048,1,26,1599099.971,2097152,76.251,498052.029,RGBA_ASTC6X6_UNorm,1,935712,FreshTargetPack,Pass,Pass — inspected in Development APK,1,1024,2048,1,935712,26

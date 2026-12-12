@@ -8,6 +8,24 @@ public class GameplayView : ACompleteView
 {
     private Canvas canvas;
 
+    private const float BoardClearance = 64f;
+
+    [SerializeField] private RectTransform boardGrid;
+    [SerializeField] private RectTransform boardTiles;
+    [SerializeField] private RectTransform boardElements;
+    [SerializeField] private RectTransform[] boardHud = System.Array.Empty<RectTransform>();
+    [SerializeField] private RectTransform[] boardControls = System.Array.Empty<RectTransform>();
+
+    private RectTransform boardViewport;
+    private RectTransform gameplaySafeArea;
+    private readonly Vector3[] safeAreaCorners = new Vector3[4];
+    private AuthoredPose[] boardLayers;
+    private AuthoredPose[] hudBoundaries;
+    private AuthoredPose[] controlBoundaries;
+    private Rect fittedViewport;
+    private Rect fittedSafeArea;
+    private bool boardFitPending;
+
     [SerializeField]
     private GameplayManager gameplayManager;
 
@@ -39,7 +57,10 @@ public class GameplayView : ACompleteView
     private Sprite noHintIndicatorBackground;
 
     [SerializeField]
-    private Image[] directionImages = System.Array.Empty<Image>();
+    private DirectionalHintIndicator directionalHint;
+
+    [SerializeField]
+    private GameObject dialogDimmer;
 
     // How Escape/Back closes the dialog currently open over this view (null = Escape does nothing there).
     private System.Action closeOpenDialog;
@@ -56,6 +77,7 @@ public class GameplayView : ACompleteView
         base.OnInitialize();
 
         canvas = GetComponentInParent<Canvas>(true);
+        CacheBoardLayout();
     }
 
     protected override void OnLaunch()
@@ -63,6 +85,7 @@ public class GameplayView : ACompleteView
         base.OnLaunch();
 
         canvas.enabled = true;
+        boardFitPending = true;
 
         gameplayManager.onStartingLevel -= ClearHintVisualization;
         gameplayManager.onStartingLevel += ClearHintVisualization;
@@ -72,6 +95,9 @@ public class GameplayView : ACompleteView
 
         gameplayManager.onStepsUpdate -= UpdateSteps;
         gameplayManager.onStepsUpdate += UpdateSteps;
+
+        gameplayManager.onBoardMoveAccepted -= ClearHintVisualization;
+        gameplayManager.onBoardMoveAccepted += ClearHintVisualization;
 
         gameplayManager.onShowHint -= ShowHint;
         gameplayManager.onShowHint += ShowHint;
@@ -113,6 +139,7 @@ public class GameplayView : ACompleteView
         gameplayManager.onStartingLevel -= ClearHintVisualization;
         gameplayManager.onStartGame -= StartGame;
         gameplayManager.onStepsUpdate -= UpdateSteps;
+        gameplayManager.onBoardMoveAccepted -= ClearHintVisualization;
         gameplayManager.onShowHint -= ShowHint;
         gameplayManager.onShowMenu -= ShowMenu;
         gameplayManager.onShowSettings -= ShowSettings;
@@ -127,21 +154,235 @@ public class GameplayView : ACompleteView
         canvas.enabled = false;
     }
 
+    private void CacheBoardLayout()
+    {
+        boardViewport = transform as RectTransform;
+        if (boardViewport == null || !IsBoardSibling(boardGrid) || !IsBoardSibling(boardTiles) ||
+            !IsBoardSibling(boardElements) || !HasBoardBoundaries(boardHud) || !HasBoardBoundaries(boardControls))
+        {
+            return;
+        }
+
+        var safeArea = GetComponentInParent<SafeAreaController>();
+        gameplaySafeArea = safeArea != null ? (RectTransform)safeArea.transform : null;
+        boardLayers = new[] { new AuthoredPose(boardGrid), new AuthoredPose(boardTiles), new AuthoredPose(boardElements) };
+        hudBoundaries = System.Array.ConvertAll(boardHud, rect => new AuthoredPose(rect));
+        controlBoundaries = System.Array.ConvertAll(boardControls, rect => new AuthoredPose(rect));
+        boardFitPending = true;
+    }
+
+    private bool IsBoardSibling(RectTransform rect)
+    {
+        return rect != null && rect.parent == boardViewport;
+    }
+
+    private bool HasBoardBoundaries(RectTransform[] boundaries)
+    {
+        return boundaries != null && boundaries.Length > 0 && System.Array.TrueForAll(boundaries, IsBoardSibling);
+    }
+
+    private void OnEnable()
+    {
+        // CanvasScaler settles the Canvas in preWillRenderCanvases.
+        Canvas.willRenderCanvases += RefreshBoardFit;
+        RefreshHintSuspension();
+    }
+
+    private void RefreshBoardFit()
+    {
+        if (canvas != null && canvas.isActiveAndEnabled)
+        {
+            UpdateBoardFit();
+        }
+    }
+
+    private void UpdateBoardFit()
+    {
+        if (boardLayers == null)
+        {
+            return;
+        }
+
+        Rect viewport = boardViewport.rect;
+        Rect safe = SafeAreaInBoardSpace(viewport);
+        if (!HasArea(safe) || (!boardFitPending && fittedViewport.Equals(viewport) && fittedSafeArea.Equals(safe)))
+        {
+            return;
+        }
+
+        Rect authored = CombinedBounds(boardLayers, viewport);
+
+        // Read resting bounds, so a button's press or tilt doesn't become part of the fit.
+        float bottom = safe.yMin;
+        foreach (var control in controlBoundaries)
+        {
+            bottom = Mathf.Max(bottom, control.BoundsIn(viewport).yMax + BoardClearance);
+        }
+
+        float hudBottom = safe.yMax;
+        foreach (var hud in hudBoundaries)
+        {
+            hudBottom = Mathf.Min(hudBottom, hud.BoundsIn(viewport).yMin);
+        }
+
+        Rect available = Rect.MinMaxRect(safe.xMin, bottom, safe.xMax, hudBottom - BoardClearance);
+
+        if (!TryFitBoard(authored, available, out float fit, out Vector2 center))
+        {
+            return;
+        }
+
+        foreach (var layer in boardLayers)
+        {
+            layer.ApplyFit(viewport, authored.center, center, fit);
+        }
+
+        fittedViewport = viewport;
+        fittedSafeArea = safe;
+        boardFitPending = false;
+    }
+
+    private Rect SafeAreaInBoardSpace(Rect viewport)
+    {
+        if (gameplaySafeArea == null)
+        {
+            return viewport;
+        }
+
+        // Project the project's existing SafeArea. Its controller already applies the device insets.
+        gameplaySafeArea.GetWorldCorners(safeAreaCorners);
+        var toBoard = boardViewport.worldToLocalMatrix;
+        Vector2 lower = toBoard.MultiplyPoint3x4(safeAreaCorners[0]);
+        Vector2 upper = lower;
+        for (int i = 1; i < safeAreaCorners.Length; i++)
+        {
+            Vector2 point = toBoard.MultiplyPoint3x4(safeAreaCorners[i]);
+            lower = Vector2.Min(lower, point);
+            upper = Vector2.Max(upper, point);
+        }
+
+        lower = Vector2.Max(lower, viewport.min);
+        upper = Vector2.Min(upper, viewport.max);
+        return Rect.MinMaxRect(lower.x, lower.y, upper.x, upper.y);
+    }
+
+    private static Rect CombinedBounds(AuthoredPose[] poses, Rect viewport)
+    {
+        Rect bounds = poses[0].BoundsIn(viewport);
+        for (int i = 1; i < poses.Length; i++)
+        {
+            Rect next = poses[i].BoundsIn(viewport);
+            bounds = Rect.MinMaxRect(Mathf.Min(bounds.xMin, next.xMin), Mathf.Min(bounds.yMin, next.yMin),
+                Mathf.Max(bounds.xMax, next.xMax), Mathf.Max(bounds.yMax, next.yMax));
+        }
+
+        return bounds;
+    }
+
+    internal static bool TryFitBoard(Rect authored, Rect available, out float fit, out Vector2 center)
+    {
+        fit = 1f;
+        center = authored.center;
+        if (!HasArea(authored) || !HasArea(available))
+        {
+            return false;
+        }
+
+        fit = Mathf.Min(1f, Mathf.Min(available.width / authored.width, available.height / authored.height));
+        if (!(fit > 0f))
+        {
+            return false;
+        }
+
+        Vector2 extent = authored.size * (fit * 0.5f);
+        Vector2 minCenter = available.min + extent;
+        // Floating-point roundoff can cross the two limits by a fraction when a dimension fits exactly.
+        Vector2 maxCenter = Vector2.Max(minCenter, available.max - extent);
+        center = new Vector2(Mathf.Clamp(center.x, minCenter.x, maxCenter.x),
+            Mathf.Clamp(center.y, minCenter.y, maxCenter.y));
+        return true;
+    }
+
+    private static bool HasArea(Rect rect)
+    {
+        return rect.width > 0f && rect.height > 0f &&
+            float.IsFinite(rect.xMin) && float.IsFinite(rect.xMax) &&
+            float.IsFinite(rect.yMin) && float.IsFinite(rect.yMax);
+    }
+
+    private readonly struct AuthoredPose
+    {
+        private readonly RectTransform rect;
+        private readonly Vector2 position;
+        private readonly Vector3 scale;
+        private readonly Quaternion rotation;
+
+        public AuthoredPose(RectTransform rect)
+        {
+            this.rect = rect;
+            position = rect.anchoredPosition;
+            scale = rect.localScale;
+            rotation = rect.localRotation;
+        }
+
+        private Vector2 PivotIn(Rect parent)
+        {
+            Vector2 anchor = rect.anchorMin + Vector2.Scale(rect.anchorMax - rect.anchorMin, rect.pivot);
+            return parent.min + Vector2.Scale(parent.size, anchor) + position;
+        }
+
+        public Rect BoundsIn(Rect parent)
+        {
+            Rect local = rect.rect;
+            Vector2 center = PivotIn(parent) + (Vector2)(rotation * Vector3.Scale(local.center, scale));
+            Vector2 horizontal = rotation * new Vector3(local.width * scale.x * 0.5f, 0f, 0f);
+            Vector2 vertical = rotation * new Vector3(0f, local.height * scale.y * 0.5f, 0f);
+            Vector2 extent = new Vector2(Mathf.Abs(horizontal.x) + Mathf.Abs(vertical.x),
+                Mathf.Abs(horizontal.y) + Mathf.Abs(vertical.y));
+            return Rect.MinMaxRect(center.x - extent.x, center.y - extent.y, center.x + extent.x, center.y + extent.y);
+        }
+
+        public void ApplyFit(Rect parent, Vector2 origin, Vector2 center, float fit)
+        {
+            Vector2 offset = (center - origin) + (PivotIn(parent) - origin) * (fit - 1f);
+            Vector2 fittedPosition = position + offset;
+            Vector3 fittedScale = scale * fit;
+            if (!rect.anchoredPosition.Equals(fittedPosition))
+            {
+                rect.anchoredPosition = fittedPosition;
+            }
+
+            if (!rect.localScale.Equals(fittedScale))
+            {
+                rect.localScale = fittedScale;
+            }
+        }
+    }
+
     private void OnDisable()
     {
-        ResetHintVisualization();
+        Canvas.willRenderCanvases -= RefreshBoardFit;
+        directionalHint?.Suspend();
     }
 
     protected override void OnPause()
     {
         base.OnPause();
 
+        directionalHint?.Suspend();
         InputManager.Instance.Disable();
     }
 
     protected override void OnResume()
     {
         base.OnResume();
+
+        // ViewContext resumes the view after each close, even if an underlying modal remains.
+        RefreshHintSuspension();
+        if (IsDialogVisible)
+        {
+            return;
+        }
 
         closeOpenDialog = null;
         InputManager.Instance.Enable();
@@ -176,16 +417,47 @@ public class GameplayView : ACompleteView
 
     private void UpdateSteps(int steps)
     {
-        ClearHintVisualization();
         stepsText.text = steps.ToString();
     }
 
     private void ShowHint(EDirection direction)
     {
-        ClearHintVisualization();
-        if (isActiveAndEnabled)
+        if (directionalHint != null)
         {
-            directionImages[(int)direction].gameObject.SetActive(true);
+            RefreshHintSuspension();
+            directionalHint.Show(HintSwipeDirection(direction));
+        }
+    }
+
+    private bool IsDialogVisible => dialogDimmer != null && dialogDimmer.activeInHierarchy;
+
+    private void RefreshHintSuspension()
+    {
+        if (directionalHint == null)
+        {
+            return;
+        }
+
+        if (paused || !isActiveAndEnabled || IsDialogVisible)
+        {
+            directionalHint.Suspend();
+        }
+        else
+        {
+            directionalHint.Resume();
+        }
+    }
+
+    internal static Vector2 HintSwipeDirection(EDirection direction)
+    {
+        // GameplayManager maps screen input to the rotated logical board axes.
+        switch (direction)
+        {
+            case EDirection.Up: return Vector2.right;
+            case EDirection.Down: return Vector2.left;
+            case EDirection.Left: return Vector2.up;
+            case EDirection.Right: return Vector2.down;
+            default: return Vector2.zero;
         }
     }
 
@@ -201,12 +473,9 @@ public class GameplayView : ACompleteView
 
     private void ClearHintVisualization()
     {
-        foreach (Image directionImage in directionImages)
+        if (directionalHint != null)
         {
-            if (directionImage != null)
-            {
-                directionImage.gameObject.SetActive(false);
-            }
+            directionalHint.Clear();
         }
     }
 
@@ -287,7 +556,7 @@ public class GameplayView : ACompleteView
 
     private void EndGame()
     {
-        
+        ClearHintVisualization();
     }
 
     private void QuitGame()

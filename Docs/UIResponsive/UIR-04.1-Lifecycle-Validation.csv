@@ -1,0 +1,93 @@
+﻿Scenario,Active hint direction,Player movement direction,Successful move,Puzzle state changed,Expected hint state,Actual hint state,Animation state,Inventory before,Inventory after,Aspect ratio,Validation method,Result
+Accepted swipe,Up,Up,Yes,Yes,Clear on acceptance,Cleared before slide finished,Stopped,,,,Real GameplayManager input and AGame commit (Edit Mode),Pass
+Accepted swipe,Up,Down,Yes,Yes,Clear on acceptance,Cleared before slide finished,Stopped,,,,Real GameplayManager input and AGame commit (Edit Mode),Pass
+Accepted swipe,Up,Left,Yes,Yes,Clear on acceptance,Cleared before slide finished,Stopped,,,,Real GameplayManager input and AGame commit (Edit Mode),Pass
+Accepted swipe,Up,Right,Yes,Yes,Clear on acceptance,Cleared before slide finished,Stopped,,,,Real GameplayManager input and AGame commit (Edit Mode),Pass
+Accepted swipe,Down,Up,Yes,Yes,Clear on acceptance,Cleared before slide finished,Stopped,,,,Real GameplayManager input and AGame commit (Edit Mode),Pass
+Accepted swipe,Down,Down,Yes,Yes,Clear on acceptance,Cleared before slide finished,Stopped,,,,Real GameplayManager input and AGame commit (Edit Mode),Pass
+Accepted swipe,Down,Left,Yes,Yes,Clear on acceptance,Cleared before slide finished,Stopped,,,,Real GameplayManager input and AGame commit (Edit Mode),Pass
+Accepted swipe,Down,Right,Yes,Yes,Clear on acceptance,Cleared before slide finished,Stopped,,,,Real GameplayManager input and AGame commit (Edit Mode),Pass
+Accepted swipe,Left,Up,Yes,Yes,Clear on acceptance,Cleared before slide finished,Stopped,,,,Real GameplayManager input and AGame commit (Edit Mode),Pass
+Accepted swipe,Left,Down,Yes,Yes,Clear on acceptance,Cleared before slide finished,Stopped,,,,Real GameplayManager input and AGame commit (Edit Mode),Pass
+Accepted swipe,Left,Left,Yes,Yes,Clear on acceptance,Cleared before slide finished,Stopped,,,,Real GameplayManager input and AGame commit (Edit Mode),Pass
+Accepted swipe,Left,Right,Yes,Yes,Clear on acceptance,Cleared before slide finished,Stopped,,,,Real GameplayManager input and AGame commit (Edit Mode),Pass
+Accepted swipe,Right,Up,Yes,Yes,Clear on acceptance,Cleared before slide finished,Stopped,,,,Real GameplayManager input and AGame commit (Edit Mode),Pass
+Accepted swipe,Right,Down,Yes,Yes,Clear on acceptance,Cleared before slide finished,Stopped,,,,Real GameplayManager input and AGame commit (Edit Mode),Pass
+Accepted swipe,Right,Left,Yes,Yes,Clear on acceptance,Cleared before slide finished,Stopped,,,,Real GameplayManager input and AGame commit (Edit Mode),Pass
+Accepted swipe,Right,Right,Yes,Yes,Clear on acceptance,Cleared before slide finished,Stopped,,,,Real GameplayManager input and AGame commit (Edit Mode),Pass
+Blocked swipe,Up,Up,No,No,Keep active hint,Preserved,Continued,,,,Real GameplayManager input and blocked AGame (Edit Mode),Pass
+Blocked swipe,Down,Down,No,No,Keep active hint,Preserved,Continued,,,,Real GameplayManager input and blocked AGame (Edit Mode),Pass
+Blocked swipe,Left,Left,No,No,Keep active hint,Preserved,Continued,,,,Real GameplayManager input and blocked AGame (Edit Mode),Pass
+Blocked swipe,Right,Right,No,No,Keep active hint,Preserved,Continued,,,,Real GameplayManager input and blocked AGame (Edit Mode),Pass
+Complete level with a successful move,Up,Right,Yes,Yes,Clear before completion,Clear at acceptance and still hidden after the win,Stopped,,,,Real gameplay board and completion event (Edit Mode),Pass
+Wait 30 seconds,Right,,No,No,Same hint remains active,Visible after repeated cycles,Looping,,,16:9 compact,Stepped clock in actual Unity-rendered scene plus automated indicator test,Pass
+Repeat and resume after real issuance,Right,,No,No,One original inventory spend,Same hint and one publication,Looped and resumed,3,2,,Real solver and AccountService with isolated guest data (Edit Mode),Pass
+Temporary GameplayView disable and reenable,Left,,No,No,Preserve direction and progress,Same hint and position,Resumed,,,,Edit Mode,Pass
+Reconstruct GameplayView,Right,,No,Rebuild,Discard obsolete hint and request,Old hint cleared and pending request discarded,Stopped,,,,Edit Mode,Pass
+Replace a valid presentation,Right → Up,,No,No,Replace current visual,New direction started at phase zero,One active animation,,,,Edit Mode,Pass
+Board adapts then restores during animation,Down,,No,No,Preserve local pose,Same local position and opacity,Continued,,,16:9 compact → full,Isolated Unity Editor scene preview,Pass
+Open and close Settings,Right,,No,No,Suspend and resume same hint,"Same direction, position and opacity",Resumed,3,3,16:9 compact,Isolated Unity Editor scene preview with preset inventory,Pass
+Open and close Shop,Right,,No,No,Suspend and resume same hint,"Same direction, position and opacity",Resumed,3,3,16:9 compact,Isolated Unity Editor scene preview with preset inventory,Pass
+Open and close Gameplay Menu,Right,,No,No,Suspend and resume same hint,"Same direction, position and opacity",Resumed,3,3,16:9 compact,Isolated Unity Editor scene preview with preset inventory,Pass
+Nested Alert and Confirmation over Settings,Right,,No,No,Resume after final modal,"Stayed suspended after inner closes, resumed after last close",Resumed,3,3,16:9 compact,Isolated Unity Editor scene preview with explicit Alert and Confirmation activation,Pass
+Temporarily disable and restore gameplay Canvas,Right,,No,No,Keep suspended hint,Original direction and pose restored,Resumed,3,3,16:9 compact,Isolated Unity Editor scene preview,Pass
+Blocked right swipe with visible hint,Right,Right,No,No,Keep active hint,Hint and board retained,Continued,,,16:9 compact,Isolated Unity Editor scene preview,Pass
+Accepted matching move with visible hint,Right,Right,Yes,Yes,Clear on acceptance,Arrow absent on acceptance frame,Stopped,,,16:9 compact,Isolated Unity Editor scene preview,Pass
+Accepted different move with visible hint,Right,Up,Yes,Yes,Clear on acceptance,Arrow absent on acceptance frame,Stopped,,,16:9 compact,Isolated Unity Editor scene preview,Pass
+Undo without a move to undo,Right,Undo,No,No,Keep active hint,Arrow retained,Continued,,,16:9 compact,Isolated Unity Editor scene preview,Pass
+Undo that restores an earlier board,Right,Undo,Yes,Yes,Clear active hint,Old hint cleared,Stopped,,,16:9 compact,Isolated Unity Editor scene preview,Pass
+Restart current level,Right,,No,Board rebuilt,Clear active hint,Old hint cleared and stayed clear,Stopped,,,16:9 compact,Isolated Unity Editor scene preview,Pass
+Load a different level,Right,,No,Board replaced,Clear active hint,Old hint cleared,Stopped,,,16:9 compact,Isolated Unity Editor scene preview,Pass
+End gameplay session,Right,,No,Session ended,Clear active hint,Old hint cleared,Stopped,,,16:9 compact,Isolated Unity Editor scene preview,Pass
+Finish gameplay view and restore Canvas,Right,,No,View left,Clear permanently,Canvas restoration did not restore old hint,Stopped,,,16:9 compact,Isolated Unity Editor scene preview,Pass
+Open and close Settings,Right,,No,No,Suspend and resume same hint,"Same direction, position and opacity",Resumed,3,3,19.5:9 full,Isolated Unity Editor scene preview with preset inventory,Pass
+Open and close Shop,Right,,No,No,Suspend and resume same hint,"Same direction, position and opacity",Resumed,3,3,19.5:9 full,Isolated Unity Editor scene preview with preset inventory,Pass
+Open and close Gameplay Menu,Right,,No,No,Suspend and resume same hint,"Same direction, position and opacity",Resumed,3,3,19.5:9 full,Isolated Unity Editor scene preview with preset inventory,Pass
+Nested Alert and Confirmation over Settings,Right,,No,No,Resume after final modal,"Stayed suspended after inner closes, resumed after last close",Resumed,3,3,19.5:9 full,Isolated Unity Editor scene preview with explicit Alert and Confirmation activation,Pass
+Temporarily disable and restore gameplay Canvas,Right,,No,No,Keep suspended hint,Original direction and pose restored,Resumed,3,3,19.5:9 full,Isolated Unity Editor scene preview,Pass
+Blocked right swipe with visible hint,Right,Right,No,No,Keep active hint,Hint and board retained,Continued,,,19.5:9 full,Isolated Unity Editor scene preview,Pass
+Accepted matching move with visible hint,Right,Right,Yes,Yes,Clear on acceptance,Arrow absent on acceptance frame,Stopped,,,19.5:9 full,Isolated Unity Editor scene preview,Pass
+Accepted different move with visible hint,Right,Up,Yes,Yes,Clear on acceptance,Arrow absent on acceptance frame,Stopped,,,19.5:9 full,Isolated Unity Editor scene preview,Pass
+Undo without a move to undo,Right,Undo,No,No,Keep active hint,Arrow retained,Continued,,,19.5:9 full,Isolated Unity Editor scene preview,Pass
+Undo that restores an earlier board,Right,Undo,Yes,Yes,Clear active hint,Old hint cleared,Stopped,,,19.5:9 full,Isolated Unity Editor scene preview,Pass
+Restart current level,Right,,No,Board rebuilt,Clear active hint,Old hint cleared and stayed clear,Stopped,,,19.5:9 full,Isolated Unity Editor scene preview,Pass
+Load a different level,Right,,No,Board replaced,Clear active hint,Old hint cleared,Stopped,,,19.5:9 full,Isolated Unity Editor scene preview,Pass
+End gameplay session,Right,,No,Session ended,Clear active hint,Old hint cleared,Stopped,,,19.5:9 full,Isolated Unity Editor scene preview,Pass
+Finish gameplay view and restore Canvas,Right,,No,View left,Clear permanently,Canvas restoration did not restore old hint,Stopped,,,19.5:9 full,Isolated Unity Editor scene preview,Pass
+Repeating hint layout and raycast,Up,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,19.5:9 full,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Down,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,19.5:9 full,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Left,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,19.5:9 full,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Right,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,19.5:9 full,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Up,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,19.5:9 compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Down,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,19.5:9 compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Left,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,19.5:9 compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Right,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,19.5:9 compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Up,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,18:9 full,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Down,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,18:9 full,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Left,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,18:9 full,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Right,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,18:9 full,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Up,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,18:9 compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Down,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,18:9 compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Left,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,18:9 compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Right,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,18:9 compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Up,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,16:9 full,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Down,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,16:9 full,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Left,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,16:9 full,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Right,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,16:9 full,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Up,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,16:9 compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Down,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,16:9 compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Left,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,16:9 compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Right,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,16:9 compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Up,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,16:9 asymmetric compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Down,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,16:9 asymmetric compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Left,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,16:9 asymmetric compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Right,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,16:9 asymmetric compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Up,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,20:9 full,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Down,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,20:9 full,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Left,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,20:9 full,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Right,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,20:9 full,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Up,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,20:9 compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Down,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,20:9 compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Left,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,20:9 compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Repeating hint layout and raycast,Right,,No,No,Fit on board and keep hint,"Contained and active through 30 s, zero arrow hits",Looping,,,20:9 compact,Isolated Unity Editor scene preview and GraphicRaycaster,Pass
+Native touchscreen swipe and device dialog round trip,,,,,Game controls work through active hint,Device check pending,Unverified,,,,No connected Android device,Unverified

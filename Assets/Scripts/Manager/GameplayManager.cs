@@ -13,6 +13,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
     public event Action onStartingLevel;
     public event Action<int, int> onStartGame;
     public event Action<int> onStepsUpdate;
+    public event Action onBoardMoveAccepted;
     public event Action<EDirection> onShowHint;
     public event Action onShowSettings;
     public event Action<int, int> onShowMenu;
@@ -439,6 +440,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
     {
         boardVersion++;
         ChangeGameplayState(EGameplayState.Transit);
+        onBoardMoveAccepted?.Invoke();
     }
 
     private void HandleTransitOver(object sender, EventArgs args)

@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: ea6168dd193cf9e4a8d6a9c0708594e7
+guid: 1e258ac6913921c4dbd551e750c8ba08
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -191712227617520863
-    second: YellowTarget_0
+      213: -2139286026524591977
+    second: YellowTarget2_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -51,7 +51,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 100
+  spritePixelsToUnits: 6.25
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -74,10 +74,10 @@ TextureImporter:
   platformSettings:
   - serializedVersion: 4
     buildTarget: DefaultTexturePlatform
-    maxTextureSize: 2048
+    maxTextureSize: 256
     resizeAlgorithm: 0
     textureFormat: -1
-    textureCompression: 1
+    textureCompression: 0
     compressionQuality: 50
     crunchedCompression: 0
     allowsAlphaSplitting: 0
@@ -115,7 +115,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: YellowTarget_0
+      name: YellowTarget2_0
       rect:
         serializedVersion: 2
         x: 0
@@ -130,8 +130,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 12342c5aeb6e65df0800000000000000
-      internalID: -191712227617520863
+      spriteID: 7987b0c71babf42e0800000000000000
+      internalID: -2139286026524591977
       vertices: []
       indices: 
       edges: []
