@@ -16,6 +16,7 @@ namespace Zillneuron.Blockmates.Services.SignIn
         private const string LevelPrefix = "level_data_";
         private const string SettingsPrefix = "settings_data_";
         private const string InventoryPrefix = "inventory_data_";
+        private const string LevelOneTutorialSkipPrefix = "tutorial_level_1_v1_skipped_";
 
         // An unreadable record is copied here before it is repaired, so nothing is lost for good.
         private const string CorruptBackupSuffix = "_corrupt_backup";
@@ -194,12 +195,28 @@ namespace Zillneuron.Blockmates.Services.SignIn
             return PlayerPrefs.HasKey(KeyFor(InventoryPrefix, playerId));
         }
 
+        internal bool HasSkippedLevelOneTutorial(string playerId) =>
+            PlayerPrefs.GetInt(KeyFor(LevelOneTutorialSkipPrefix, playerId), 0) == 1;
+
+        internal bool TrySkipLevelOneTutorial(string playerId)
+        {
+            if (string.IsNullOrEmpty(playerId) || CurrentPlayerId != playerId)
+            {
+                return false;
+            }
+
+            PlayerPrefs.SetInt(KeyFor(LevelOneTutorialSkipPrefix, playerId), 1);
+            PlayerPrefs.Save();
+            return true;
+        }
+
         /// <summary>Delete ALL save categories for this guest identity.</summary>
         public void Delete(string playerId)
         {
             PlayerPrefs.DeleteKey(KeyFor(LevelPrefix, playerId));
             PlayerPrefs.DeleteKey(KeyFor(SettingsPrefix, playerId));
             PlayerPrefs.DeleteKey(KeyFor(InventoryPrefix, playerId));
+            PlayerPrefs.DeleteKey(KeyFor(LevelOneTutorialSkipPrefix, playerId));
             PlayerPrefs.Save();
         }
 

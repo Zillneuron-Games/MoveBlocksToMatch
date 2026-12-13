@@ -1,0 +1,60 @@
+using System;
+using System.Security.Cryptography;
+using System.Text;
+using UnityEngine;
+
+internal static class LevelOneGuidance
+{
+    private const string LayoutFingerprint = "E13F7848533CD90D0218F65150A91A43C5E1105BCA43271B124C461E22F658BE";
+    // Generated from the verified TUT-02 Level 1 graph. See the generation instructions in Docs/Tutorial.
+    // Screen directions: 0 = none, 1 = Up, 2 = Down, 3 = Left, 4 = Right.
+    private static readonly byte[] Directions = Convert.FromBase64String(
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+        "AAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQAAAAA" +
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAMAAAAAAAAAAAAAAAAAAAAA" +
+        "AAAAAAAAAAAAAAAAAAABAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAAAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+        "AAEBAAAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAAAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAAAAAQEAAAAA" +
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAABAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQAAAAEBAAAAAQEAAAAAAAAAAAAAAAAAAAAA" +
+        "AAAAAAAAAAABAQAAAAEBAAAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQAAAAEBAAAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQAA" +
+        "AAEBAAAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAQAAAAABAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAQEAAAABAQAAAAEBAAAAAQEAAAAA" +
+        "AAAAAAAAAAAAAAAAAAAAAQEAAAABAQAAAAEBAAAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAQEAAAABAQAAAAEBAAAAAQEAAAAAAAAAAAAAAAAAAAAA" +
+        "AAAAAQEAAAABAQAAAAEBAAAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAQAAAAABAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAQEAAAABAQAA" +
+        "AAEBAAAAAQEAAAAAAAAAAAAAAAAAAAAAAAAABAEAAAABAQAAAAEBAAAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAQEAAAABAQAAAAEBAAAAAQEAAAAA" +
+        "AAAAAAAAAAAAAAAAAAAAAQEAAAABAQAAAAEBAAAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAQAAAAABAAAAAAEAAAAAAAAAAAAAAAAAAAAA" +
+        "AAAAAQEAAAABAQAAAAEBAAAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAQEAAAABAQAAAAEBAAAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAQEAAAABAQAA" +
+        "AAEBAAAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAQEAAAABAQAAAAEBAAAAAQEAAAAAAA==");
+
+    internal static bool MatchesLayout(LevelData level)
+    {
+        if (level == null)
+        {
+            return false;
+        }
+
+        string canonical = FormattableString.Invariant(
+            $"{level.Id},{level.StageId},{level.GameId},{level.MinimumStepsCount},{level.Red.x},{level.Red.y},{level.Blue.x},{level.Blue.y},{level.Green.x},{level.Green.y},{level.RedTarget.x},{level.RedTarget.y},{level.BlueTarget.x},{level.BlueTarget.y},{level.GreenTarget.x},{level.GreenTarget.y},{level.Mobiles?.Count ?? 0},{level.Statics?.Count ?? 0}");
+        using var sha = SHA256.Create();
+        byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(canonical));
+        return BitConverter.ToString(hash).Replace("-", string.Empty) == LayoutFingerprint;
+    }
+
+    internal static Vector2 ScreenDirection(Vector2Int red, Vector2Int blue)
+    {
+        if (!IsCell(red) || !IsCell(blue))
+        {
+            return Vector2.zero;
+        }
+
+        switch (Directions[(red.x * 5 + red.y) * 35 + blue.x * 5 + blue.y])
+        {
+            case 1: return Vector2.up;
+            case 2: return Vector2.down;
+            case 3: return Vector2.left;
+            case 4: return Vector2.right;
+            default: return Vector2.zero;
+        }
+    }
+
+    private static bool IsCell(Vector2Int point) => (uint)point.x < 7 && (uint)point.y < 5;
+}

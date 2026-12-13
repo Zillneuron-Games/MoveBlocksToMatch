@@ -10,11 +10,13 @@ public class GameOverDialogParameters : ADialogParameters
     public string Message => message;
     public string OkButtonName => okButtonName;
     public Action OnClickOk => onClickOk;
+    public bool UseInsetBody { get; }
 
-    public GameOverDialogParameters(string message, string okButtonName, Action onClickOk)
+    public GameOverDialogParameters(string message, string okButtonName, Action onClickOk, bool useInsetBody = false)
     {
         this.message = message;
         this.okButtonName = okButtonName;
         this.onClickOk = onClickOk;
+        UseInsetBody = useInsetBody;
     }
 }

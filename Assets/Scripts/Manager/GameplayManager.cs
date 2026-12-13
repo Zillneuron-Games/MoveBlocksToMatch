@@ -55,8 +55,29 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
     private EGameplayState gameplayState;
     private LevelStartData gameStartData;
     private GameBoardGrid gameBoardGrid;
+    private bool levelOneGuidanceMatches;
 
     private AGame currentGame;
+
+    internal int CurrentLevelId => currentGame?.Id ?? 0;
+    internal bool LevelOneGuidanceMatches => levelOneGuidanceMatches;
+
+    internal bool TryGetSettledLevelOneBoard(out int version, out int steps, out Vector2Int red, out Vector2Int blue)
+    {
+        version = boardVersion;
+        steps = 0;
+        red = blue = default;
+        if (gameplayState != EGameplayState.Gameplay || CurrentLevelId != 1)
+        {
+            return false;
+        }
+
+        steps = currentGame.StepsCount;
+        Pawn[] pawns = currentGame.GetBoardState().Pawns;
+        red = pawns[0].Position;
+        blue = pawns[1].Position;
+        return true;
+    }
 
     #endregion Variables
 
@@ -152,6 +173,7 @@ public class GameplayManager : MonoBehaviour, ITileObjectProvider
         HideAllElements();
 
         LevelData gameData = gameStartData.GetGameData(gameId);
+        levelOneGuidanceMatches = gameId == 1 && LevelOneGuidance.MatchesLayout(gameData);
 
         LevelDataDynamic gameDataDynamic = gameStartData.GetGameDataDynamic(gameId);
 

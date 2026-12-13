@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class InputManager : MonoBehaviour
@@ -14,6 +15,12 @@ public class InputManager : MonoBehaviour
 
     // Set once the current swipe has played a move; cleared when a new touch begins.
     private bool swipeConsumed;
+
+    private RectTransform tutorialSkipArea;
+    private Canvas tutorialSkipCanvas;
+    private bool tutorialTouchGuard;
+    private int? tutorialSwipeFinger;
+    private readonly HashSet<int> tutorialSkipFingers = new();
 
     public event EventHandler<InputEventArgs> eventInput;
 
@@ -68,6 +75,74 @@ public class InputManager : MonoBehaviour
         isActive = false;
     }
 
+    internal void SetTutorialSkipArea(RectTransform area, Canvas canvas)
+    {
+        tutorialSkipArea = area;
+        tutorialSkipCanvas = canvas;
+        tutorialTouchGuard |= area != null;
+    }
+
+    private void OnApplicationFocus(bool focused)
+    {
+        if (!focused && tutorialTouchGuard)
+        {
+            tutorialSkipFingers.Clear();
+            tutorialSwipeFinger = null;
+        }
+    }
+
+    internal void TrackTutorialTouch(int fingerId, TouchPhase phase, bool startsOnSkip, bool primary)
+    {
+        if (phase == TouchPhase.Began)
+        {
+            tutorialSkipFingers.Remove(fingerId);
+            if (startsOnSkip)
+            {
+                tutorialSkipFingers.Add(fingerId);
+            }
+
+            if (primary)
+            {
+                tutorialSwipeFinger = startsOnSkip ? null : fingerId;
+            }
+        }
+        else if (phase == TouchPhase.Ended || phase == TouchPhase.Canceled)
+        {
+            tutorialSkipFingers.Remove(fingerId);
+            if (tutorialSwipeFinger == fingerId)
+            {
+                tutorialSwipeFinger = null;
+            }
+        }
+    }
+
+    internal bool IsTutorialSwipeFinger(int fingerId) =>
+        tutorialSwipeFinger == fingerId && !tutorialSkipFingers.Contains(fingerId);
+
+    private void UpdateTutorialTouchOwnership()
+    {
+        int count = Input.touchCount;
+        if (count == 0)
+        {
+            tutorialSkipFingers.Clear();
+            tutorialSwipeFinger = null;
+            tutorialTouchGuard = tutorialSkipArea != null;
+            return;
+        }
+
+        bool skipVisible = tutorialSkipArea != null && tutorialSkipArea.gameObject.activeInHierarchy &&
+            tutorialSkipCanvas != null && tutorialSkipCanvas.isActiveAndEnabled;
+        Camera camera = skipVisible && tutorialSkipCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+            ? tutorialSkipCanvas.worldCamera : null;
+        for (int i = 0; i < count; i++)
+        {
+            Touch touch = Input.GetTouch(i);
+            bool startsOnSkip = touch.phase == TouchPhase.Began && skipVisible &&
+                RectTransformUtility.RectangleContainsScreenPoint(tutorialSkipArea, touch.position, camera);
+            TrackTutorialTouch(touch.fingerId, touch.phase, startsOnSkip, i == 0);
+        }
+    }
+
     /// <summary>Raises the event; returns true when a handler reports that it acted on it.</summary>
     private bool ThrowInputEvent(EInputEvent inputState)
     {
@@ -95,16 +170,22 @@ public class InputManager : MonoBehaviour
 
     private void InputListener()
     {
+        if (tutorialTouchGuard)
+        {
+            UpdateTutorialTouchOwnership();
+        }
+
         if (Input.touchCount > 0)
         {
             Touch touch = Input.GetTouch(0);
-            if (touch.phase == TouchPhase.Began)
+            bool maySwipe = !tutorialTouchGuard || IsTutorialSwipeFinger(touch.fingerId);
+            if (maySwipe && touch.phase == TouchPhase.Began)
             {
                 TouchFirstPosX = touch.position.x;
                 TouchFirstPosY = touch.position.y;
                 swipeConsumed = false;
             }
-            else if (touch.phase == TouchPhase.Moved && !swipeConsumed)
+            else if (maySwipe && touch.phase == TouchPhase.Moved && !swipeConsumed)
             {
                 TouchSecondPosX = touch.position.x;
                 TouchSecondPosY = touch.position.y;

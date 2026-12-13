@@ -41,6 +41,14 @@
             "Value": "Un problème est survenu.\nRedémarrez le jeu."
         },
         {
+            "Key": "TutorialSkip",
+            "Value": "Passer"
+        },
+        {
+            "Key": "LevelOneNoSolutionBody",
+            "Value": "Les blocs sont sur la même ligne. Aucune suite de déplacements ne peut les amener sur leurs cibles respectives."
+        },
+        {
             "Key": "ErrorAvailableSteps",
             "Value": "Aucun coup n'est possible.\nRedémarrez le jeu."
         },

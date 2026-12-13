@@ -41,6 +41,14 @@
             "Value": "Algo salió mal.\nReinicia el juego."
         },
         {
+            "Key": "TutorialSkip",
+            "Value": "Omitir"
+        },
+        {
+            "Key": "LevelOneNoSolutionBody",
+            "Value": "Los bloques están en la misma fila. Ninguna secuencia de movimientos puede llevarlos a sus objetivos del mismo color."
+        },
+        {
             "Key": "ErrorAvailableSteps",
             "Value": "No quedan jugadas.\nReinicia el juego."
         },

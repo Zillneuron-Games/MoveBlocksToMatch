@@ -5,7 +5,9 @@ using System.IO;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.UI;
 
 /// <summary>
 /// Validation of every shipped level (Resources/Data/1..N.json): structure, scene capacity, solvability by replaying
@@ -138,27 +140,54 @@ public class LevelDatabaseTests
     }
 
     /// <summary>
-    /// The hint arrow shown is directionImages[(int)EDirection]. GameplayManager maps input Right->Up, Left->Down, Up->Left, Down->Right
-    /// (the board is drawn rotated), so the arrow for EDirection.Up must be the on-screen "right" arrow, etc.
+    /// The saved scene uses one arrow overlay and the inverse of the gameplay input mapping.
     /// </summary>
     [Test]
     public void HintArrowsMatchTheInputMapping()
     {
-        string scene = File.ReadAllText(ScenePath).Replace("\r\n", "\n");
-        Match m = Regex.Match(scene, @"\n  directionImages:\n((?:  - \{fileID: \d+\}\n)+)");
-        Assert.IsTrue(m.Success, "GameplayView.directionImages not found in the scene");
-        MatchCollection ids = Regex.Matches(m.Groups[1].Value, @"fileID: (\d+)");
-        var names = new List<string>();
-        foreach (Match id in ids)
+        var scene = EditorSceneManager.OpenPreviewScene(ScenePath);
+        try
         {
-            names.Add(GameObjectNameOfComponent(scene, id.Groups[1].Value));
+            var views = new List<GameplayView>();
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                views.AddRange(root.GetComponentsInChildren<GameplayView>(true));
+            }
+
+            Assert.That(views, Has.Count.EqualTo(1));
+            var view = new SerializedObject(views[0]);
+            var indicators = views[0].GetComponentsInChildren<DirectionalHintIndicator>(true);
+            Assert.That(indicators, Has.Length.EqualTo(1));
+            Assert.That(view.FindProperty("directionalHint").objectReferenceValue, Is.SameAs(indicators[0]));
+            Assert.That(indicators[0].transform.parent, Is.SameAs(view.FindProperty("boardElements").objectReferenceValue));
+            Image arrow = indicators[0].GetComponent<Image>();
+            Assert.That(AssetDatabase.GetAssetPath(arrow.sprite), Is.EqualTo("Assets/Art/UI/Gameplay/ArrowIcon.png"));
+            Assert.That(arrow.raycastTarget, Is.False);
+        }
+        finally
+        {
+            EditorSceneManager.ClosePreviewScene(scene);
         }
 
-        Assert.AreEqual(5 - 1, names.Count, "one arrow per EDirection except None");
-        Assert.AreEqual("HintRight", names[(int)EDirection.Up]);
-        Assert.AreEqual("HintLeft", names[(int)EDirection.Down]);
-        Assert.AreEqual("HintUp", names[(int)EDirection.Left]);
-        Assert.AreEqual("HintDown", names[(int)EDirection.Right]);
+        Assert.That(GameplayView.HintSwipeDirection(EDirection.Up), Is.EqualTo(Vector2.right));
+        Assert.That(GameplayView.HintSwipeDirection(EDirection.Down), Is.EqualTo(Vector2.left));
+        Assert.That(GameplayView.HintSwipeDirection(EDirection.Left), Is.EqualTo(Vector2.up));
+        Assert.That(GameplayView.HintSwipeDirection(EDirection.Right), Is.EqualTo(Vector2.down));
+        using var fixture = new TutorialSceneFixture("EN");
+        using var harness = new GameplayTestHarness();
+        var directions = new[] { EDirection.Up, EDirection.Down, EDirection.Left, EDirection.Right };
+        var input = new[] { EInputEvent.Right, EInputEvent.Left, EInputEvent.Up, EInputEvent.Down };
+        for (int i = 0; i < directions.Length; i++)
+        {
+            fixture.StartLevel();
+            harness.ReleaseBlockObjects();
+            var expected = harness.CreateGame(GameplayTestHarness.LoadLevel(1));
+            Assert.That(expected.Move(directions[i]), Is.True);
+            fixture.Play(input[i]);
+            var positions = fixture.Positions();
+            Assert.That(positions[0], Is.EqualTo(expected.PositionOf(expected.Colored[0])));
+            Assert.That(positions[1], Is.EqualTo(expected.PositionOf(expected.Colored[1])));
+        }
     }
 
     // ---------- Solvability (independent oracle replayed through the real engine) ----------
@@ -331,12 +360,4 @@ public class LevelDatabaseTests
         return Regex.Matches(matches[0].Groups[1].Value, "fileID").Count;
     }
 
-    private static string GameObjectNameOfComponent(string scene, string componentId)
-    {
-        Match component = Regex.Match(scene, @"--- !u!\d+ &" + componentId + @"\n(?:.*\n)*?  m_GameObject: \{fileID: (\d+)\}");
-        Assert.IsTrue(component.Success, "component " + componentId + " not found");
-        Match gameObject = Regex.Match(scene, @"--- !u!1 &" + component.Groups[1].Value + @"\n(?:.*\n)*?  m_Name: (.*)\n");
-        Assert.IsTrue(gameObject.Success, "GameObject of " + componentId + " not found");
-        return gameObject.Groups[1].Value.Trim();
-    }
 }

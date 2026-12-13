@@ -41,6 +41,14 @@
             "Value": "Something went wrong.\nPlease restart the game."
         },
         {
+            "Key": "TutorialSkip",
+            "Value": "Skip"
+        },
+        {
+            "Key": "LevelOneNoSolutionBody",
+            "Value": "The blocks are on the same row. No sequence of moves can bring them to their matching targets."
+        },
+        {
             "Key": "ErrorAvailableSteps",
             "Value": "There are no more moves available.\nPlease restart the game."
         },

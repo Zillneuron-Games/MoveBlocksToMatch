@@ -9,6 +9,8 @@ public static class PhraseCollection
     public const string BestSteps = "BestSteps";
     public const string Menu = "Menu";
     public const string Restart = "Restart";
+    public const string TutorialSkip = "TutorialSkip";
+    public const string LevelOneNoSolutionBody = "LevelOneNoSolutionBody";
     public const string Cancel = "Cancel";
     public const string ErrorDefault = "ErrorDefault";
     public const string ErrorAvailableSteps = "ErrorAvailableSteps";

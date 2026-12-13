@@ -62,6 +62,12 @@ public class GameplayView : ACompleteView
     [SerializeField]
     private GameObject dialogDimmer;
 
+    [SerializeField]
+    private FirstLevelTutorial tutorial;
+
+    internal bool CanPresentTutorial => isActiveAndEnabled && !paused && !IsDialogVisible &&
+        canvas != null && canvas.isActiveAndEnabled;
+
     // How Escape/Back closes the dialog currently open over this view (null = Escape does nothing there).
     private System.Action closeOpenDialog;
 
@@ -87,8 +93,8 @@ public class GameplayView : ACompleteView
         canvas.enabled = true;
         boardFitPending = true;
 
-        gameplayManager.onStartingLevel -= ClearHintVisualization;
-        gameplayManager.onStartingLevel += ClearHintVisualization;
+        gameplayManager.onStartingLevel -= HandleStartingLevel;
+        gameplayManager.onStartingLevel += HandleStartingLevel;
 
         gameplayManager.onStartGame -= StartGame;
         gameplayManager.onStartGame += StartGame;
@@ -96,8 +102,8 @@ public class GameplayView : ACompleteView
         gameplayManager.onStepsUpdate -= UpdateSteps;
         gameplayManager.onStepsUpdate += UpdateSteps;
 
-        gameplayManager.onBoardMoveAccepted -= ClearHintVisualization;
-        gameplayManager.onBoardMoveAccepted += ClearHintVisualization;
+        gameplayManager.onBoardMoveAccepted -= HandleBoardMoveAccepted;
+        gameplayManager.onBoardMoveAccepted += HandleBoardMoveAccepted;
 
         gameplayManager.onShowHint -= ShowHint;
         gameplayManager.onShowHint += ShowHint;
@@ -120,6 +126,12 @@ public class GameplayView : ACompleteView
         gameplayManager.onQuitGame -= QuitGame;
         gameplayManager.onQuitGame += QuitGame;
 
+        if (tutorial != null)
+        {
+            tutorial.BeginView(this, gameplayManager, canvas, boardControls, InputManager.Instance,
+                AccountService.Instance, DataStoreService.Instance);
+        }
+
         gameplayManager.StartGame();
 
         InputManager.Instance.eventEscapeWhileDisabled -= HandleEscapeWhileDialogOpen;
@@ -135,11 +147,12 @@ public class GameplayView : ACompleteView
     {
         base.OnFinish();
 
+        tutorial?.EndView();
         ResetHintVisualization();
-        gameplayManager.onStartingLevel -= ClearHintVisualization;
+        gameplayManager.onStartingLevel -= HandleStartingLevel;
         gameplayManager.onStartGame -= StartGame;
         gameplayManager.onStepsUpdate -= UpdateSteps;
-        gameplayManager.onBoardMoveAccepted -= ClearHintVisualization;
+        gameplayManager.onBoardMoveAccepted -= HandleBoardMoveAccepted;
         gameplayManager.onShowHint -= ShowHint;
         gameplayManager.onShowMenu -= ShowMenu;
         gameplayManager.onShowSettings -= ShowSettings;
@@ -363,6 +376,7 @@ public class GameplayView : ACompleteView
     {
         Canvas.willRenderCanvases -= RefreshBoardFit;
         directionalHint?.Suspend();
+        tutorial?.SuspendPresentation();
     }
 
     protected override void OnPause()
@@ -370,6 +384,7 @@ public class GameplayView : ACompleteView
         base.OnPause();
 
         directionalHint?.Suspend();
+        tutorial?.SuspendPresentation();
         InputManager.Instance.Disable();
     }
 
@@ -379,6 +394,7 @@ public class GameplayView : ACompleteView
 
         // ViewContext resumes the view after each close, even if an underlying modal remains.
         RefreshHintSuspension();
+        tutorial?.RefreshLabel();
         if (IsDialogVisible)
         {
             return;
@@ -413,6 +429,19 @@ public class GameplayView : ACompleteView
         stepsText.text = steps.ToString();
         levelLabelText.text = $"{LocalizationManager.Instance.GetPhrase(PhraseCollection.Level)} :";
         levelText.text = level.ToString();
+        tutorial?.OnBoardReady(level);
+    }
+
+    private void HandleStartingLevel()
+    {
+        ClearHintVisualization();
+        tutorial?.PrepareAttempt();
+    }
+
+    private void HandleBoardMoveAccepted()
+    {
+        ClearHintVisualization();
+        tutorial?.OnMoveAccepted();
     }
 
     private void UpdateSteps(int steps)
@@ -424,8 +453,10 @@ public class GameplayView : ACompleteView
     {
         if (directionalHint != null)
         {
+            Vector2 swipe = HintSwipeDirection(direction);
             RefreshHintSuspension();
-            directionalHint.Show(HintSwipeDirection(direction));
+            directionalHint.Show(swipe);
+            tutorial?.SetOrdinaryHintActive(swipe != Vector2.zero);
         }
     }
 
@@ -473,6 +504,7 @@ public class GameplayView : ACompleteView
 
     private void ClearHintVisualization()
     {
+        tutorial?.SetOrdinaryHintActive(false);
         if (directionalHint != null)
         {
             directionalHint.Clear();
@@ -510,6 +542,7 @@ public class GameplayView : ACompleteView
 
     private void ShowError(EErrorType errorType)
     {
+        tutorial?.EndAttempt();
         string messageText = LocalizationManager.Instance.GetPhrase(PhraseCollection.ErrorDefault); 
         
         switch (errorType)
@@ -517,19 +550,27 @@ public class GameplayView : ACompleteView
             case EErrorType.AvailableSteps: messageText = LocalizationManager.Instance.GetPhrase(PhraseCollection.ErrorAvailableSteps); break;
             case EErrorType.StepsCount: messageText = LocalizationManager.Instance.GetPhrase(PhraseCollection.ErrorStepsCount); break;
         }
+
+        bool isLevelOneSameRow = errorType == EErrorType.AvailableSteps && gameplayManager.CurrentLevelId == 1;
+        if (isLevelOneSameRow)
+        {
+            messageText = LocalizationManager.Instance.GetPhrase(PhraseCollection.LevelOneNoSolutionBody);
+        }
         
         string okText = LocalizationManager.Instance.GetPhrase(PhraseCollection.Restart);
 
         ADialogParameters parameters = GameOverDialog.CreateDialogParameters(
             messageText,
             okText,
-            () => { ViewContext.Instance.HideDialog<GameOverDialog>(); RestartGame(); });
+            () => { ViewContext.Instance.HideDialog<GameOverDialog>(); RestartGame(); },
+            useInsetBody: isLevelOneSameRow);
 
         ViewContext.Instance.OpenDialog<GameOverDialog>(parameters);
     }
 
     private void WinGame(int steps, int bestSteps, int minimalSteps, bool isNextLevelAvailable)
     {
+        tutorial?.EndAttempt();
         ClearHintVisualization();
 
         string stepsText = $"{LocalizationManager.Instance.GetPhrase(PhraseCollection.Steps)} : {steps}";
@@ -556,6 +597,7 @@ public class GameplayView : ACompleteView
 
     private void EndGame()
     {
+        tutorial?.EndAttempt();
         ClearHintVisualization();
     }
 
